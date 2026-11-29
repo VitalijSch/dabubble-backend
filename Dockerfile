@@ -1,10 +1,7 @@
 # syntax=docker/dockerfile:1
-# Production image: Daphne serves HTTP + WebSockets on port 8000.
-# The same image runs the background worker: `python manage.py db_worker`.
 
 ARG PYTHON_VERSION=3.14
 
-# --- Build stage: install dependencies into /app/.venv with uv -------------------------------------
 FROM python:${PYTHON_VERSION}-slim AS builder
 COPY --from=ghcr.io/astral-sh/uv:0.13.10 /uv /uvx /bin/
 
@@ -15,7 +12,6 @@ ENV UV_COMPILE_BYTECODE=1 \
 
 WORKDIR /app
 
-# Dependencies first (cached layer), then the project code.
 RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=type=bind,source=uv.lock,target=uv.lock \
     --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
@@ -25,13 +21,11 @@ COPY . /app
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev
 
-# Collect static files at build time with throwaway values (no real secrets in the image).
 RUN DJANGO_SECRET_KEY=build-only \
     DATABASE_URL=postgres://build:build@localhost:5432/build \
     DJANGO_SETTINGS_MODULE=config.settings.base \
     /app/.venv/bin/python manage.py collectstatic --noinput
 
-# --- Runtime stage --------------------------------------------------------------------------------
 FROM python:${PYTHON_VERSION}-slim
 
 RUN groupadd --system app && useradd --system --gid app --home-dir /app app

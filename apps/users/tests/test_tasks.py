@@ -11,7 +11,7 @@ pytestmark = pytest.mark.django_db
 def test_send_welcome_email() -> None:
     user = UserFactory.create(email="new@example.com", full_name="Ada Lovelace")
 
-    send_welcome_email.enqueue(user.pk)  # runs immediately with the test task backend
+    send_welcome_email.enqueue(user.pk)
 
     assert len(mail.outbox) == 1
     assert mail.outbox[0].to == ["new@example.com"]

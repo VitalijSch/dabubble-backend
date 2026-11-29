@@ -1,4 +1,3 @@
-# Local development services. The Django app itself runs on the host with `make dev`.
 services:
   db:
     image: postgres:19

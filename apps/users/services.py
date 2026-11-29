@@ -1,3 +1,5 @@
+from dataclasses import dataclass
+
 from django.conf import settings
 from django.core.files.uploadedfile import UploadedFile
 from django.db import transaction
@@ -10,40 +12,37 @@ from .tasks import send_verification_email
 from .tokens import email_verification_token
 
 
-def register_user(
-    *,
-    full_name: str,
-    email: str,
-    password: str,
-    accept_privacy_policy: bool,
-    avatar: UploadedFile[bytes] | None = None,
-    default_avatar: str = "",
-) -> User:
-    """Create an inactive user and email them a confirmation link.
+@dataclass(frozen=True)
+class SignUp:
+    full_name: str
+    email: str
+    password: str
+    accept_privacy_policy: bool
+    avatar: UploadedFile[bytes] | None = None
+    default_avatar: str = ""
 
-    The user can't log in until they confirm their email with `verify_email`. We record when they
-    accepted the privacy policy and which version, so we can prove it later.
-    """
-    if accept_privacy_policy is not True:
+
+def register_user(sign_up: SignUp) -> User:
+    if sign_up.accept_privacy_policy is not True:
         raise ValueError("The privacy policy must be accepted to register.")
-    extra: dict[str, object] = {"avatar": avatar} if avatar else {"default_avatar": default_avatar}
+    extra: dict[str, object] = (
+        {"avatar": sign_up.avatar} if sign_up.avatar else {"default_avatar": sign_up.default_avatar}
+    )
     with transaction.atomic():
         user = User.objects.create_user(
-            email=email,
-            password=password,
-            full_name=full_name,
+            email=sign_up.email,
+            password=sign_up.password,
+            full_name=sign_up.full_name,
             is_active=False,
             privacy_policy_accepted_at=timezone.now(),
             privacy_policy_version=settings.PRIVACY_POLICY_VERSION,
             **extra,
         )
-        # Send only once the user is really in the database.
         transaction.on_commit(lambda: send_verification_email.enqueue(user.pk))
     return user
 
 
 def verify_email(*, uid: str, token: str) -> User | None:
-    """Activate the user the link belongs to. Returns None if the link is invalid or used."""
     try:
         user = User.objects.get(pk=int(force_str(urlsafe_base64_decode(uid))))
     except ValueError, OverflowError, User.DoesNotExist:

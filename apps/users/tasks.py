@@ -13,7 +13,6 @@ from .tokens import email_verification_token
 
 @task()
 def send_welcome_email(user_id: int) -> None:
-    """Send the welcome email in the background. Enqueue with `send_welcome_email.enqueue(id)`."""
     user = User.objects.get(pk=user_id)
     send_mail(
         subject="Willkommen bei DABubble",
@@ -25,7 +24,6 @@ def send_welcome_email(user_id: int) -> None:
 
 @task()
 def send_verification_email(user_id: int) -> None:
-    """Email the link that confirms the address and activates the account."""
     user = User.objects.get(pk=user_id)
     query = urlencode(
         {

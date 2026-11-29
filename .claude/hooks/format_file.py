@@ -1,5 +1,3 @@
-"""PostToolUse hook: format and lint-fix the Python file Claude just edited."""
-
 import json
 import subprocess
 import sys

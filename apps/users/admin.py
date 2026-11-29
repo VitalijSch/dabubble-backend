@@ -29,7 +29,6 @@ class UserAdmin(BaseUserAdmin[User]):
             {"fields": ("privacy_policy_accepted_at", "privacy_policy_version")},
         ),
     )
-    # Evidence of what the user accepted; nobody should edit it by hand.
     readonly_fields = ("privacy_policy_accepted_at", "privacy_policy_version")
     add_fieldsets = (
         (

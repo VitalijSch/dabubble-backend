@@ -32,6 +32,19 @@ Useful URLs locally:
 | http://localhost:8000/api/schema/ | OpenAPI schema (local only) |
 | ws://localhost:8000/ws/ping/ | Example WebSocket: send `{"type": "ping"}`, get `{"type": "pong"}` |
 
+## Environment variables
+
+`.env.example` lists every variable. Copy it to `.env` for local development; real environments set the variables directly.
+
+| Variables | What they are for |
+|---|---|
+| `FRONTEND_URL` | Base URL of the Next.js frontend, used for links in emails. Required in production. |
+| `DJANGO_CORS_ALLOWED_ORIGINS`, `DJANGO_CSRF_TRUSTED_ORIGINS`, `DJANGO_WEBSOCKET_ALLOWED_ORIGINS` | Frontend origins for CORS, CSRF and WebSocket origin checks. |
+| `PRIVACY_POLICY_VERSION` | The privacy policy version the frontend shows, stored with each sign-up. Bump it on every policy change. |
+| `DJANGO_LOCAL_SEND_EMAIL`, `DJANGO_DEFAULT_FROM_EMAIL`, `DJANGO_EMAIL_*` | Email. Production always sends over SMTP. Locally, emails are printed to the console unless `DJANGO_LOCAL_SEND_EMAIL=True`. With Gmail: host `smtp.gmail.com`, port 587, TLS on, the username is your Gmail address, the password is an app password (Google account → Security → App passwords), and `DJANGO_DEFAULT_FROM_EMAIL` must be the same Gmail address. |
+| `SUPABASE_*` | Production only: Supabase Storage through its S3 API. Locally, uploads go to `./media`. |
+| `SENTRY_DSN`, `DJANGO_SECURE_HSTS_SECONDS`, `DJANGO_LOG_LEVEL` | Production only and optional. |
+
 ## Commands
 
 | Command | What it does |
@@ -45,7 +58,8 @@ Useful URLs locally:
 | `make lint` | Ruff lint |
 | `make format` | Ruff format + auto-fix |
 | `make typecheck` | mypy (strict) |
-| `make check` | Everything CI runs: format check, lint, mypy, Django checks, missing-migration check, tests |
+| `make comments` | Fail on any comment or docstring (see `docs/CLEAN_CODE.md`) |
+| `make check` | Everything CI runs: format check, lint, mypy, comment check, Django checks, missing-migration check, tests |
 
 ## Project layout
 

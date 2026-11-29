@@ -9,8 +9,6 @@ DEFAULT_PASSWORD = "test-password"
 
 
 class UserFactory(DjangoModelFactory[User]):
-    """Create users in tests: `UserFactory.create(email=...)`. Users are active and verified."""
-
     class Meta:
         model = User
 

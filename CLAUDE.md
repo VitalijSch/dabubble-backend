@@ -2,9 +2,12 @@
 
 Django 6.1 on Python 3.14, PostgreSQL 19, Redis 8, managed with **uv** (never pip). API: Django REST Framework + drf-spectacular. Real-time: Django Channels (Daphne). Background jobs: Django Tasks framework with the django-tasks-db backend. Frontend: Next.js in `../dabubble-frontend`.
 
+@docs/CLEAN_CODE.md
+@docs/CLEAN_CODE_PYTHON.md
+
 ## Commands
 - `make db` then `make dev` — run locally on http://localhost:8000 (`make worker` for background tasks)
-- `make check` — format check, lint, mypy, Django checks, missing-migration check, tests. **Run before saying you're done.**
+- `make check` — format check, lint, mypy, comment check, Django checks, missing-migration check, tests. **Run before saying you're done.**
 - `make schema` — regenerate `openapi.yaml` (the API contract) after API changes
 - `uv run pytest apps/<app>/tests/test_x.py` — run one test file
 - `uv add <pkg>` / `uv add --dev <pkg>` — add dependencies (ask first)
@@ -18,6 +21,15 @@ Django 6.1 on Python 3.14, PostgreSQL 19, Redis 8, managed with **uv** (never pi
 - Avoid N+1 queries: use `select_related` / `prefetch_related` (with explicit fields) and test query counts for list endpoints.
 - Business logic lives in `services.py` / `selectors.py` inside the app, not in views, serializers or consumers.
 - Every bug fix starts with a failing test. Use factories (`UserFactory.create(...)`), not fixtures.
+
+## Clean Code in this project
+The rules are in `docs/CLEAN_CODE.md` and `docs/CLEAN_CODE_PYTHON.md`, imported above. They are not optional.
+- `make check` enforces them: Ruff (with `--ignore-noqa`), mypy strict, and `scripts/check_no_comments.py`, which rejects every comment and docstring, `type: ignore` and `noqa` included.
+- Reasons no name can carry go into `docs/adr/` (see `0001-reasons-moved-out-of-comments.md`), into a test name or into the commit message.
+- API descriptions for `openapi.yaml` are `description=` in `extend_schema` and `__doc__ = "..."` on serializers, never docstrings.
+- `register_user` takes one `SignUp`; keep services at three arguments or fewer by grouping them into a dataclass.
+- Generated files are never edited by hand: migrations (`makemigrations`), `openapi.yaml` (`make schema`), `uv.lock` (`uv`).
+- Domain words from the product: sign-up, avatar, channel, thread, direct message.
 
 ## Gotchas
 - Email uses Django 6.1 `MAILERS` (`EMAIL_BACKEND` / `EMAIL_*` are deprecated). Never add `EMAIL_*` settings.
