@@ -27,7 +27,7 @@ The rules are in `docs/CLEAN_CODE.md` and `docs/CLEAN_CODE_PYTHON.md`, imported 
 - `make check` enforces them: Ruff (with `--ignore-noqa`), mypy strict, and `scripts/check_no_comments.py`, which rejects every comment and docstring, `type: ignore` and `noqa` included.
 - Reasons no name can carry go into `docs/adr/` (see `0001-reasons-moved-out-of-comments.md`), into a test name or into the commit message.
 - API descriptions for `openapi.yaml` are `description=` in `extend_schema` and `__doc__ = "..."` on serializers, never docstrings.
-- `register_user` takes one `SignUp`; keep services at three arguments or fewer by grouping them into a dataclass.
+- `create_account` takes one `SignUp`; keep services at three arguments or fewer by grouping them into a dataclass.
 - Generated files are never edited by hand: migrations (`makemigrations`), `openapi.yaml` (`make schema`), `uv.lock` (`uv`).
 - Domain words from the product: sign-up, avatar, channel, thread, direct message.
 

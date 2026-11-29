@@ -1,3 +1,5 @@
+from http import HTTPStatus
+
 from django.db import connection
 from django.db.utils import DatabaseError
 from django.http import HttpRequest, JsonResponse
@@ -9,5 +11,7 @@ def health(request: HttpRequest) -> JsonResponse:
     try:
         connection.ensure_connection()
     except DatabaseError:
-        return JsonResponse({"status": "error", "database": "unreachable"}, status=503)
+        return JsonResponse(
+            {"status": "error", "database": "unreachable"}, status=HTTPStatus.SERVICE_UNAVAILABLE
+        )
     return JsonResponse({"status": "ok"})

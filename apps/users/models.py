@@ -11,6 +11,9 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy
 
 AVATAR_EXTENSIONS = ["jpg", "jpeg", "png", "webp"]
+FULL_NAME_MAX_LENGTH = 150
+EMAIL_MAX_LENGTH = 254
+ONE_AVATAR_REQUIRED = "Upload an avatar or choose a default one, not both."
 
 
 class DefaultAvatar(models.TextChoices):
@@ -21,6 +24,14 @@ class DefaultAvatar(models.TextChoices):
     AVATAR_4 = "avatar_4", "Avatar 4"
     AVATAR_5 = "avatar_5", "Avatar 5"
     AVATAR_6 = "avatar_6", "Avatar 6"
+
+
+def normalized_email(email: str) -> str:
+    return BaseUserManager.normalize_email(email.strip()).lower()
+
+
+def has_exactly_one_avatar(*, avatar: object, default_avatar: object) -> bool:
+    return bool(avatar) != bool(default_avatar)
 
 
 def avatar_upload_to(_instance: User, filename: str) -> str:
@@ -35,10 +46,13 @@ class EmailUserManager(BaseUserManager["User"]):
             raise ValueError("Users must have an email address.")
         if not extra_fields.get("avatar"):
             extra_fields.setdefault("default_avatar", DefaultAvatar.AVATAR_0)
-        user = self.model(email=self.normalize_email(email).lower(), **extra_fields)
+        user = self.model(email=normalized_email(email), **extra_fields)
         user.set_password(password)
         user.save(using=self._db)
         return user
+
+    def is_email_taken(self, email: str) -> bool:
+        return self.filter(email__iexact=normalized_email(email)).exists()
 
     def create_user(self, email: str, password: str | None = None, **extra_fields: object) -> User:
         extra_fields.setdefault("is_staff", False)
@@ -58,8 +72,8 @@ class EmailUserManager(BaseUserManager["User"]):
 
 
 class User(AbstractBaseUser, PermissionsMixin):
-    email = models.EmailField("email address", unique=True)
-    full_name = models.CharField("full name", max_length=150)
+    email = models.EmailField("email address", max_length=EMAIL_MAX_LENGTH, unique=True)
+    full_name = models.CharField("full name", max_length=FULL_NAME_MAX_LENGTH)
     avatar = models.ImageField(
         upload_to=avatar_upload_to,
         blank=True,
@@ -100,17 +114,15 @@ class User(AbstractBaseUser, PermissionsMixin):
                 condition=(models.Q(avatar="") & ~models.Q(default_avatar=""))
                 | (~models.Q(avatar="") & models.Q(default_avatar="")),
                 name="users_user_exactly_one_avatar",
-                violation_error_message="Upload an avatar or choose a default one, not both.",
+                violation_error_message=ONE_AVATAR_REQUIRED,
             ),
         ]
 
     def clean(self) -> None:
         super().clean()
-        self.email = self.__class__.objects.normalize_email(self.email)
-        if bool(self.avatar) == bool(self.default_avatar):
-            raise ValidationError(
-                {"default_avatar": "Upload an avatar or choose a default one, not both."}
-            )
+        self.email = normalized_email(self.email)
+        if not has_exactly_one_avatar(avatar=self.avatar, default_avatar=self.default_avatar):
+            raise ValidationError({"default_avatar": ONE_AVATAR_REQUIRED})
 
     def __str__(self) -> str:
         return self.email

@@ -1,5 +1,6 @@
 import io
 from dataclasses import dataclass
+from http import HTTPStatus
 from pathlib import Path
 
 import pytest
@@ -8,8 +9,6 @@ from django.conf import settings
 from django.core.management import call_command
 from django.urls import reverse
 from rest_framework.test import APIClient
-
-from apps.users.tests.factories import UserFactory
 
 SCHEMA_FILE = Path(settings.BASE_DIR) / "openapi.yaml"
 
@@ -24,9 +23,9 @@ class FieldErrorsCase:
 
 
 def generate_schema() -> str:
-    out = io.StringIO()
-    call_command("spectacular", "--validate", "--fail-on-warn", stdout=out)
-    return out.getvalue()
+    schema_text = io.StringIO()
+    call_command("spectacular", "--validate", "--fail-on-warn", stdout=schema_text)
+    return schema_text.getvalue()
 
 
 @pytest.fixture(scope="module")
@@ -62,6 +61,13 @@ def response_schema(schema: SchemaNode, path: str, status: str) -> SchemaNode:
     return referenced_component(schema, response)
 
 
+@pytest.mark.django_db
+def test_schema_is_served() -> None:
+    response = APIClient().get(reverse("schema"))
+
+    assert response.status_code == HTTPStatus.OK
+
+
 def test_committed_schema_is_up_to_date() -> None:
     assert SCHEMA_FILE.read_text() == generate_schema(), (
         "openapi.yaml is out of date. Run `make schema` and commit the file."
@@ -69,18 +75,12 @@ def test_committed_schema_is_up_to_date() -> None:
 
 
 def test_uploaded_avatar_is_a_binary_file_in_the_request(schema: SchemaNode) -> None:
-    avatar = node_at(component(schema, "RegisterRequest"), "properties", "avatar")
+    avatar = node_at(component(schema, "SignUpRequest"), "properties", "avatar")
 
     assert avatar["format"] == "binary"
 
 
-@pytest.mark.django_db
-def test_user_default_avatar_may_be_blank(schema: SchemaNode) -> None:
-    user = UserFactory.create(avatar="avatars/me.png", default_avatar="")
-    client = APIClient()
-    client.force_authenticate(user)
-
-    assert client.get(reverse("users:me")).json()["default_avatar"] == ""
+def test_schema_allows_a_blank_default_avatar(schema: SchemaNode) -> None:
     options = node_at(component(schema, "User"), "properties", "default_avatar")["oneOf"]
     assert isinstance(options, list)
     assert {"$ref": "#/components/schemas/BlankEnum"} in options
@@ -90,17 +90,17 @@ def test_user_default_avatar_may_be_blank(schema: SchemaNode) -> None:
     "case",
     [
         FieldErrorsCase(
-            "/api/v1/auth/register/",
-            "RegisterValidationError",
+            "/api/v1/auth/sign-up/",
+            "SignUpValidationError",
             {"full_name", "email", "password", "accept_privacy_policy", "avatar"},
         ),
         FieldErrorsCase(
-            "/api/v1/auth/register/validate/",
-            "RegisterDetailsValidationError",
+            "/api/v1/auth/sign-up/check/",
+            "SignUpDetailsValidationError",
             {"full_name", "email", "password", "accept_privacy_policy"},
         ),
     ],
-    ids=["register", "validate"],
+    ids=["sign-up", "sign-up check"],
 )
 def test_field_errors_are_documented(schema: SchemaNode, case: FieldErrorsCase) -> None:
     errors = response_schema(schema, case.path, "400")
@@ -108,7 +108,7 @@ def test_field_errors_are_documented(schema: SchemaNode, case: FieldErrorsCase) 
 
     assert errors == component(schema, case.component_name)
     assert case.fields | {"non_field_errors"} <= error_fields.keys()
-    assert error_fields["email" if "email" in case.fields else "full_name"] == {
+    assert error_fields["email"] == {
         "type": "array",
         "items": {"type": "string"},
     }
@@ -116,7 +116,7 @@ def test_field_errors_are_documented(schema: SchemaNode, case: FieldErrorsCase) 
 
 @pytest.mark.parametrize(
     "path",
-    ["/api/v1/auth/register/", "/api/v1/auth/register/validate/", "/api/v1/auth/verify-email/"],
+    ["/api/v1/auth/sign-up/", "/api/v1/auth/sign-up/check/", "/api/v1/auth/verify-email/"],
 )
 def test_rate_limit_is_documented(schema: SchemaNode, path: str) -> None:
     assert response_schema(schema, path, "429") == component(schema, "ErrorDetail")
@@ -140,7 +140,7 @@ def test_me_documents_missing_login(schema: SchemaNode) -> None:
 
 
 def test_endpoints_are_grouped_by_feature(schema: SchemaNode) -> None:
-    operation = node_at(schema, "paths", "/api/v1/auth/register/", "post")
+    operation = node_at(schema, "paths", "/api/v1/auth/sign-up/", "post")
 
     assert operation["tags"] == ["auth"]
-    assert operation["operationId"] == "auth_register_create"
+    assert operation["operationId"] == "auth_sign_up_create"

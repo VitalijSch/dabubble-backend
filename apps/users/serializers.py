@@ -5,7 +5,17 @@ from django.core.files.uploadedfile import UploadedFile
 from django.core.validators import FileExtensionValidator
 from rest_framework import serializers
 
-from .models import AVATAR_EXTENSIONS, DefaultAvatar, User
+from .models import (
+    AVATAR_EXTENSIONS,
+    EMAIL_MAX_LENGTH,
+    FULL_NAME_MAX_LENGTH,
+    DefaultAvatar,
+    User,
+    has_exactly_one_avatar,
+    normalized_email,
+)
+
+EMAIL_TAKEN = "Diese E-Mail-Adresse wird bereits verwendet."
 
 
 class UserSerializer(serializers.ModelSerializer[User]):
@@ -19,17 +29,17 @@ class UserSerializer(serializers.ModelSerializer[User]):
         read_only_fields = ("id", "email", "avatar", "default_avatar", "date_joined")
 
 
-class RegisterDetailsSerializer(serializers.Serializer[dict[str, object]]):
+class SignUpDetailsSerializer(serializers.Serializer[dict[str, object]]):
     __doc__ = (
         "The first sign-up step: name, email, password and privacy policy. No avatar yet.\n"
         "\n"
         "Used on its own to check the first step before the user picks an avatar, and as the base "
         "of\n"
-        "`RegisterSerializer`, so both steps follow exactly the same rules."
+        "`SignUpSerializer`, so both steps follow exactly the same rules."
     )
 
-    full_name = serializers.CharField(max_length=150)
-    email = serializers.EmailField(max_length=254)
+    full_name = serializers.CharField(max_length=FULL_NAME_MAX_LENGTH)
+    email = serializers.EmailField(max_length=EMAIL_MAX_LENGTH)
     password = serializers.CharField(
         write_only=True, trim_whitespace=False, style={"input_type": "password"}
     )
@@ -38,10 +48,9 @@ class RegisterDetailsSerializer(serializers.Serializer[dict[str, object]]):
     )
 
     def validate_email(self, value: str) -> str:
-        email = value.strip().lower()
-        if User.objects.filter(email__iexact=email).exists():
-            raise serializers.ValidationError("Diese E-Mail-Adresse wird bereits verwendet.")
-        return email
+        if User.objects.is_email_taken(value):
+            raise serializers.ValidationError(EMAIL_TAKEN)
+        return normalized_email(value)
 
     def validate_accept_privacy_policy(self, value: bool) -> bool:
         if value is not True:
@@ -51,10 +60,8 @@ class RegisterDetailsSerializer(serializers.Serializer[dict[str, object]]):
         return value
 
     def validate_password(self, value: str) -> str:
-        raw = self.initial_data
         unsaved_user = User(
-            email=raw.get("email") if isinstance(raw.get("email"), str) else "",
-            full_name=raw.get("full_name") if isinstance(raw.get("full_name"), str) else "",
+            email=self.text_sent_as("email"), full_name=self.text_sent_as("full_name")
         )
         try:
             password_validation.validate_password(value, user=unsaved_user)
@@ -62,8 +69,12 @@ class RegisterDetailsSerializer(serializers.Serializer[dict[str, object]]):
             raise serializers.ValidationError(list(error.messages)) from error
         return value
 
+    def text_sent_as(self, field_name: str) -> str:
+        sent = self.initial_data.get(field_name)
+        return sent if isinstance(sent, str) else ""
 
-class RegisterSerializer(RegisterDetailsSerializer):
+
+class SignUpSerializer(SignUpDetailsSerializer):
     __doc__ = "Sign-up data. Send `avatar` (an image file) or `default_avatar`, not both."
 
     avatar = serializers.ImageField(
@@ -75,12 +86,14 @@ class RegisterSerializer(RegisterDetailsSerializer):
         max_size: int = settings.AVATAR_MAX_UPLOAD_SIZE
         if value.size is not None and value.size > max_size:
             raise serializers.ValidationError(
-                f"Das Bild ist zu groß (max. {max_size // (1024 * 1024)} MB)."
+                f"Das Bild ist zu groß (max. {max_size // settings.BYTES_PER_MEGABYTE} MB)."
             )
         return value
 
     def validate(self, attrs: dict[str, object]) -> dict[str, object]:
-        if bool(attrs.get("avatar")) == bool(attrs.get("default_avatar")):
+        if not has_exactly_one_avatar(
+            avatar=attrs.get("avatar"), default_avatar=attrs.get("default_avatar")
+        ):
             raise serializers.ValidationError(
                 {"avatar": "Lade ein eigenes Profilbild hoch oder wähle einen Standard-Avatar."}
             )

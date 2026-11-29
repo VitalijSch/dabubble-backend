@@ -4,10 +4,10 @@ info:
   version: 1.0.0
   description: REST API for the DABubble frontend.
 paths:
-  /api/v1/auth/register/:
+  /api/v1/auth/sign-up/:
     post:
-      operationId: auth_register_create
-      description: Create an account. The user must confirm their email before they
+      operationId: auth_sign_up_create
+      description: Create an account. The user must verify their email before they
         can log in.
       tags:
       - auth
@@ -15,13 +15,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/RegisterRequest'
+              $ref: '#/components/schemas/SignUpRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/RegisterRequest'
+              $ref: '#/components/schemas/SignUpRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/RegisterRequest'
+              $ref: '#/components/schemas/SignUpRequest'
         required: true
       security:
       - {}
@@ -31,12 +31,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/User'
-          description: Account created; a confirmation email is on its way.
+          description: Account created; a verification email is on its way.
         '400':
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/RegisterValidationError'
+                $ref: '#/components/schemas/SignUpValidationError'
           description: The data is invalid. Messages per field, ready to show under
             the inputs.
         '429':
@@ -45,27 +45,27 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorDetail'
           description: Too many requests. Try again later.
-  /api/v1/auth/register/validate/:
+  /api/v1/auth/sign-up/check/:
     post:
-      operationId: auth_register_validate_create
+      operationId: auth_sign_up_check_create
       description: |-
         Check the first sign-up step (name, email, password, privacy policy) without saving.
 
         The frontend calls this on "Weiter", before the avatar step, so the user sees problems like
-        "email already in use" right away. `register` checks everything again: this is only a preview.
+        "email already in use" right away. `sign-up` checks everything again: this is only a preview.
       tags:
       - auth
       requestBody:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/RegisterDetailsRequest'
+              $ref: '#/components/schemas/SignUpDetailsRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/RegisterDetailsRequest'
+              $ref: '#/components/schemas/SignUpDetailsRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/RegisterDetailsRequest'
+              $ref: '#/components/schemas/SignUpDetailsRequest'
         required: true
       security:
       - {}
@@ -76,7 +76,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/RegisterDetailsValidationError'
+                $ref: '#/components/schemas/SignUpDetailsValidationError'
           description: The data is invalid. Messages per field, ready to show under
             the inputs.
         '429':
@@ -88,7 +88,7 @@ paths:
   /api/v1/auth/verify-email/:
     post:
       operationId: auth_verify_email_create
-      description: Confirm the email address with the `uid` and `token` from the email
+      description: Verify the email address with the `uid` and `token` from the email
         link.
       tags:
       - auth
@@ -108,7 +108,7 @@ paths:
       - {}
       responses:
         '204':
-          description: Email confirmed; the account is active.
+          description: Email verified; the account is active.
         '400':
           content:
             application/json:
@@ -174,13 +174,13 @@ components:
           type: string
       required:
       - detail
-    RegisterDetailsRequest:
+    SignUpDetailsRequest:
       type: object
       description: |-
         The first sign-up step: name, email, password and privacy policy. No avatar yet.
 
         Used on its own to check the first step before the user picks an avatar, and as the base of
-        `RegisterSerializer`, so both steps follow exactly the same rules.
+        `SignUpSerializer`, so both steps follow exactly the same rules.
       properties:
         full_name:
           type: string
@@ -204,9 +204,9 @@ components:
       - email
       - full_name
       - password
-    RegisterDetailsValidationError:
+    SignUpDetailsValidationError:
       type: object
-      description: 'Field errors: one or more German messages per invalid field (RegisterDetails).'
+      description: 'Field errors: one or more German messages per invalid field (SignUpDetails).'
       properties:
         full_name:
           type: array
@@ -228,7 +228,7 @@ components:
           type: array
           items:
             type: string
-    RegisterRequest:
+    SignUpRequest:
       type: object
       description: Sign-up data. Send `avatar` (an image file) or `default_avatar`,
         not both.
@@ -261,9 +261,9 @@ components:
       - email
       - full_name
       - password
-    RegisterValidationError:
+    SignUpValidationError:
       type: object
-      description: 'Field errors: one or more German messages per invalid field (Register).'
+      description: 'Field errors: one or more German messages per invalid field (SignUp).'
       properties:
         full_name:
           type: array

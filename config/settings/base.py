@@ -101,7 +101,8 @@ STORAGES: dict[str, dict[str, object]] = {
     "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
 }
 
-AVATAR_MAX_UPLOAD_SIZE = 2 * 1024 * 1024
+BYTES_PER_MEGABYTE = 1024 * 1024
+AVATAR_MAX_UPLOAD_SIZE = 2 * BYTES_PER_MEGABYTE
 
 PRIVACY_POLICY_VERSION = env("PRIVACY_POLICY_VERSION", default="2026-11-27")
 
@@ -144,8 +145,8 @@ REST_FRAMEWORK = {
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 50,
     "DEFAULT_THROTTLE_RATES": {
-        "register": "10/hour",
-        "register_validate": "30/hour",
+        "sign_up": "10/hour",
+        "sign_up_check": "30/hour",
         "verify_email": "30/hour",
     },
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",

@@ -10,37 +10,63 @@ from .factories import DEFAULT_PASSWORD, UserFactory
 pytestmark = pytest.mark.django_db
 
 
-def test_custom_user_model_is_active() -> None:
+def test_project_uses_the_custom_user_model() -> None:
     assert get_user_model() is User
 
 
-def test_create_user_with_email() -> None:
+def test_new_user_email_is_stored_in_lower_case() -> None:
     user = User.objects.create_user(email="Ada@Example.com", password="s3cret-pass")
+
     assert user.email == "ada@example.com"
+
+
+def test_new_user_can_log_in_with_the_password() -> None:
+    user = User.objects.create_user(email="ada@example.com", password="s3cret-pass")
+
     assert user.check_password("s3cret-pass")
+
+
+def test_new_user_is_not_staff() -> None:
+    user = User.objects.create_user(email="ada@example.com", password="s3cret-pass")
+
     assert not user.is_staff
-    assert str(user) == "ada@example.com"
+    assert not user.is_superuser
 
 
-def test_create_user_requires_email() -> None:
+def test_user_is_shown_by_email() -> None:
+    assert str(UserFactory.build(email="ada@example.com")) == "ada@example.com"
+
+
+def test_new_user_needs_an_email() -> None:
     with pytest.raises(ValueError, match="email"):
         User.objects.create_user(email="", password="x")
 
 
-def test_create_superuser() -> None:
+def test_superuser_may_use_the_admin_with_every_permission() -> None:
     admin = User.objects.create_superuser(email="admin@example.com", password="s3cret-pass")
+
     assert admin.is_staff
     assert admin.is_superuser
 
 
+@pytest.mark.parametrize("missing_right", ["is_staff", "is_superuser"])
+def test_superuser_without_full_rights_is_refused(missing_right: str) -> None:
+    with pytest.raises(ValueError, match=missing_right):
+        User.objects.create_superuser(
+            email="admin@example.com", password="s3cret-pass", **{missing_right: False}
+        )
+
+
 def test_email_is_unique() -> None:
     UserFactory.create(email="taken@example.com")
+
     with pytest.raises(IntegrityError):
         UserFactory.create(email="taken@example.com")
 
 
 def test_factory_creates_user_with_password() -> None:
     user = UserFactory.create()
+
     assert user.pk is not None
     assert user.check_password(DEFAULT_PASSWORD)
 
@@ -57,16 +83,37 @@ def test_user_cannot_have_two_avatars() -> None:
 
 def test_clean_reports_missing_avatar() -> None:
     user = UserFactory.build(default_avatar="")
-    with pytest.raises(ValidationError) as exc_info:
+
+    with pytest.raises(ValidationError) as error:
         user.clean()
-    assert "default_avatar" in exc_info.value.message_dict
+
+    assert "default_avatar" in error.value.message_dict
 
 
-def test_create_superuser_gets_default_avatar() -> None:
+def test_clean_reports_two_avatars() -> None:
+    user = UserFactory.build(avatar="avatars/x.png", default_avatar=DefaultAvatar.AVATAR_1)
+
+    with pytest.raises(ValidationError) as error:
+        user.clean()
+
+    assert "default_avatar" in error.value.message_dict
+
+
+def test_clean_stores_email_in_lower_case() -> None:
+    user = UserFactory.build(email=" Ada@Example.COM ")
+
+    user.clean()
+
+    assert user.email == "ada@example.com"
+
+
+def test_superuser_gets_the_placeholder_avatar() -> None:
     admin = User.objects.create_superuser(email="root@example.com", password="s3cret-pass")
+
     assert admin.default_avatar == DefaultAvatar.AVATAR_0
 
 
-def test_create_user_without_avatar_gets_placeholder_avatar() -> None:
+def test_new_user_without_avatar_gets_the_placeholder_avatar() -> None:
     user = User.objects.create_user(email="ada@example.com", password="s3cret-pass")
-    assert user.default_avatar == "avatar_0"
+
+    assert user.default_avatar == DefaultAvatar.AVATAR_0

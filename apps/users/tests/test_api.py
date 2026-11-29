@@ -26,6 +26,11 @@ def test_me_returns_current_user() -> None:
     assert response.json()["full_name"] == "Ada Lovelace"
 
 
-def test_openapi_schema_is_served() -> None:
-    response = APIClient().get(reverse("schema"))
-    assert response.status_code == HTTPStatus.OK
+def test_user_with_an_uploaded_avatar_has_a_blank_default_avatar() -> None:
+    user = UserFactory.create(avatar="avatars/me.png", default_avatar="")
+    client = APIClient()
+    client.force_authenticate(user=user)
+
+    response = client.get(reverse("users:me"))
+
+    assert response.json()["default_avatar"] == ""

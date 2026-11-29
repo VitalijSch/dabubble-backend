@@ -10,20 +10,20 @@ class ErrorDetailSerializer(serializers.Serializer[dict[str, str]]):
     detail = serializers.CharField()
 
 
-def _messages() -> serializers.ListField:
+def _message_list_field() -> serializers.ListField:
     return serializers.ListField(child=serializers.CharField(), required=False)
 
 
 @cache
-def validation_error_serializer[Data](
+def _validation_error_serializer[Data](
     serializer_class: type[serializers.Serializer[Data]],
 ) -> type[serializers.Serializer[dict[str, list[str]]]]:
     name = serializer_class.__name__.removesuffix("Serializer")
     writable = [
         field_name for field_name, field in serializer_class().fields.items() if not field.read_only
     ]
-    attrs: dict[str, object] = {field_name: _messages() for field_name in writable}
-    attrs["non_field_errors"] = _messages()
+    attrs: dict[str, object] = {field_name: _message_list_field() for field_name in writable}
+    attrs["non_field_errors"] = _message_list_field()
     attrs["__doc__"] = f"Field errors: one or more German messages per invalid field ({name})."
     return type(f"{name}ValidationErrorSerializer", (serializers.Serializer,), attrs)
 
@@ -32,12 +32,12 @@ def validation_error_response[Data](
     serializer_class: type[serializers.Serializer[Data]],
 ) -> OpenApiResponse:
     return OpenApiResponse(
-        response=validation_error_serializer(serializer_class),
+        response=_validation_error_serializer(serializer_class),
         description="The data is invalid. Messages per field, ready to show under the inputs.",
     )
 
 
-def error_response(description: str) -> OpenApiResponse:
+def _error_response(description: str) -> OpenApiResponse:
     return OpenApiResponse(response=ErrorDetailSerializer, description=description)
 
 
@@ -47,12 +47,12 @@ def validation_or_detail_error_response[Data](
     return OpenApiResponse(
         response=PolymorphicProxySerializer(
             component_name=component_name,
-            serializers=[validation_error_serializer(serializer_class), ErrorDetailSerializer],
+            serializers=[_validation_error_serializer(serializer_class), ErrorDetailSerializer],
             resource_type_field_name=None,
         ),
         description=description,
     )
 
 
-RATE_LIMITED = error_response("Too many requests. Try again later.")
-NOT_LOGGED_IN = error_response("Not logged in.")
+RATE_LIMITED = _error_response("Too many requests. Try again later.")
+NOT_LOGGED_IN = _error_response("Not logged in.")

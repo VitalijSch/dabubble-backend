@@ -4,6 +4,10 @@ from django.core.exceptions import ValidationError
 from django.utils import translation
 
 from apps.users.models import User
+from apps.users.password_validation import (
+    GERMAN_MESSAGES,
+    GermanUserAttributeSimilarityValidator,
+)
 
 
 def similarity_errors(password: str) -> list[str]:
@@ -26,3 +30,14 @@ def test_similarity_message_stays_english_in_english() -> None:
         errors = similarity_errors("adaexample")
 
     assert "The password is too similar to the email address." in errors
+
+
+def test_similarity_without_a_german_message_keeps_djangos_message() -> None:
+    validator = GermanUserAttributeSimilarityValidator(user_attributes=("privacy_policy_version",))
+    user = User(privacy_policy_version="lovelaceaugusta")
+
+    with translation.override("de"), pytest.raises(ValidationError) as error:
+        validator.validate("lovelaceaugusta", user)
+
+    assert error.value.code == "password_too_similar"
+    assert not set(error.value.messages) & set(GERMAN_MESSAGES.values())

@@ -1,5 +1,5 @@
 from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
-from rest_framework import exceptions, generics, permissions, status
+from rest_framework import exceptions, generics, permissions, serializers, status
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -15,11 +15,15 @@ from apps.core.openapi import (
 from . import services
 from .models import User
 from .serializers import (
-    RegisterDetailsSerializer,
-    RegisterSerializer,
+    EMAIL_TAKEN,
+    SignUpDetailsSerializer,
+    SignUpSerializer,
     UserSerializer,
     VerifyEmailSerializer,
 )
+from .tokens import InvalidVerificationLinkError
+
+LINK_UNUSABLE = "Dieser Link ist ungültig, abgelaufen oder wurde bereits verwendet."
 
 
 @extend_schema_view(
@@ -38,39 +42,39 @@ class MeView(generics.RetrieveAPIView[User]):
         return user
 
 
-class RegisterView(APIView):
+class PublicView(APIView):
     authentication_classes = ()
     permission_classes = (permissions.AllowAny,)
     throttle_classes = (ScopedRateThrottle,)
-    throttle_scope = "register"
+
+
+class SignUpView(PublicView):
+    throttle_scope = "sign_up"
 
     @extend_schema(
-        description="Create an account. The user must confirm their email before they can log in.",
-        request=RegisterSerializer,
+        description="Create an account. The user must verify their email before they can log in.",
+        request=SignUpSerializer,
         responses={
             201: OpenApiResponse(
                 response=UserSerializer,
-                description="Account created; a confirmation email is on its way.",
+                description="Account created; a verification email is on its way.",
             ),
-            400: validation_error_response(RegisterSerializer),
+            400: validation_error_response(SignUpSerializer),
             429: RATE_LIMITED,
         },
     )
     def post(self, request: Request) -> Response:
-        serializer = RegisterSerializer(data=request.data)
+        serializer = SignUpSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        user = services.register_user(services.SignUp(**serializer.validated_data))
+        user = create_account_or_explain(services.SignUp(**serializer.validated_data))
         return Response(
             UserSerializer(user, context={"request": request}).data,
             status=status.HTTP_201_CREATED,
         )
 
 
-class RegisterValidateView(APIView):
-    authentication_classes = ()
-    permission_classes = (permissions.AllowAny,)
-    throttle_classes = (ScopedRateThrottle,)
-    throttle_scope = "register_validate"
+class SignUpCheckView(PublicView):
+    throttle_scope = "sign_up_check"
 
     @extend_schema(
         description=(
@@ -79,31 +83,28 @@ class RegisterValidateView(APIView):
             'The frontend calls this on "Weiter", before the avatar step, '
             "so the user sees problems like\n"
             '"email already in use" right away. '
-            "`register` checks everything again: this is only a preview."
+            "`sign-up` checks everything again: this is only a preview."
         ),
-        request=RegisterDetailsSerializer,
+        request=SignUpDetailsSerializer,
         responses={
             204: OpenApiResponse(description="The details are valid; continue to the avatar step."),
-            400: validation_error_response(RegisterDetailsSerializer),
+            400: validation_error_response(SignUpDetailsSerializer),
             429: RATE_LIMITED,
         },
     )
     def post(self, request: Request) -> Response:
-        RegisterDetailsSerializer(data=request.data).is_valid(raise_exception=True)
+        SignUpDetailsSerializer(data=request.data).is_valid(raise_exception=True)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-class VerifyEmailView(APIView):
-    authentication_classes = ()
-    permission_classes = (permissions.AllowAny,)
-    throttle_classes = (ScopedRateThrottle,)
+class VerifyEmailView(PublicView):
     throttle_scope = "verify_email"
 
     @extend_schema(
-        description="Confirm the email address with the `uid` and `token` from the email link.",
+        description="Verify the email address with the `uid` and `token` from the email link.",
         request=VerifyEmailSerializer,
         responses={
-            204: OpenApiResponse(description="Email confirmed; the account is active."),
+            204: OpenApiResponse(description="Email verified; the account is active."),
             400: validation_or_detail_error_response(
                 VerifyEmailSerializer,
                 component_name="VerifyEmailError",
@@ -116,9 +117,19 @@ class VerifyEmailView(APIView):
     def post(self, request: Request) -> Response:
         serializer = VerifyEmailSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        if services.verify_email(**serializer.validated_data) is None:
-            return Response(
-                {"detail": "Dieser Link ist ungültig, abgelaufen oder wurde bereits verwendet."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        return Response(status=status.HTTP_204_NO_CONTENT)
+        return verify_or_explain(**serializer.validated_data)
+
+
+def create_account_or_explain(sign_up: services.SignUp) -> User:
+    try:
+        return services.create_account(sign_up)
+    except services.EmailAlreadyTakenError as error:
+        raise serializers.ValidationError({"email": [EMAIL_TAKEN]}) from error
+
+
+def verify_or_explain(*, uid: str, token: str) -> Response:
+    try:
+        services.verify_email(uid=uid, token=token)
+    except InvalidVerificationLinkError:
+        return Response({"detail": LINK_UNUSABLE}, status=status.HTTP_400_BAD_REQUEST)
+    return Response(status=status.HTTP_204_NO_CONTENT)

@@ -18,9 +18,9 @@ The project follows `docs/CLEAN_CODE.md`: no comments and no docstrings in code 
 - **Exactly one avatar.** A user has either an uploaded `avatar` or a `default_avatar`, never both and never neither; a database constraint enforces it. `avatar_0` is the neutral placeholder, used when nobody picked one, for example for users created with `createsuperuser` or in the shell.
 - **Uploads get a random file name.** The client's file name is never trusted or stored.
 - **Privacy policy proof (GDPR Art. 5(2), accountability).** Every sign-up stores when the policy was accepted and which version (`PRIVACY_POLICY_VERSION`). Bump the version whenever the policy text changes. Users created outside the sign-up API have both fields empty.
-- **The confirmation email is sent after the commit.** `transaction.on_commit` makes sure the background task never looks for a user that isn't in the database yet.
-- **Confirmation tokens** reuse Django's password-reset token machinery. `email_verified_at` is part of the hash, so a link stops working once it was used, and every link expires after `PASSWORD_RESET_TIMEOUT` (3 days by default).
-- **`validate/` is only a preview.** The frontend checks the first sign-up step before the avatar step, so problems like "email already in use" show right away. `register/` checks everything again.
+- **The verification email is sent after the commit.** `transaction.on_commit` makes sure the background task never looks for a user that isn't in the database yet.
+- **Verification tokens** reuse Django's password-reset token machinery. `email_verified_at` is part of the hash, so a link stops working once it was used, and every link expires after `PASSWORD_RESET_TIMEOUT` (3 days by default).
+- **`sign-up/check/` is only a preview.** The frontend checks the first sign-up step before the avatar step, so problems like "email already in use" show right away. `sign-up/` checks everything again.
 - **The password check is a field check**, not part of `validate`, so its messages come back together with the other field errors. It compares name and email as typed, before their own checks; that's good enough for a similarity check.
 - **German password-similarity messages.** German declines the noun ("deiner E-Mail-Adresse", "deinem Namen"), so Django's message template can't simply be filled with a field name. The validator checks one attribute at a time to know which one matched. Outside German (the admin) Django's own message stays.
 
@@ -31,11 +31,11 @@ The project follows `docs/CLEAN_CODE.md`: no comments and no docstrings in code 
 ### API and schema
 
 - `openapi.yaml` is the contract the frontend generates its TypeScript types from. DRF's error bodies aren't described automatically, so endpoints add them with the helpers in `apps/core/openapi.py`. The 400 body is built from the serializer's writable fields, so it stays in sync when fields change.
-- `COMPONENT_SPLIT_REQUEST` gives separate request and response components (`RegisterRequest` vs `User`): read-only fields aren't asked for in requests, and uploads are typed as binary. The frontend needs both for good generated types.
+- `COMPONENT_SPLIT_REQUEST` gives separate request and response components (`SignUpRequest` vs `User`): read-only fields aren't asked for in requests, and uploads are typed as binary. The frontend needs both for good generated types.
 - Endpoints are grouped by feature ("auth", "me") instead of all under "v1".
 - drf-spectacular takes endpoint and component descriptions from docstrings. Because the project has no docstrings, views pass `description=` to `extend_schema`, and serializers that need a component description set `__doc__ = ...` explicitly. These texts are API documentation for the frontend, not code comments; a test fails when `openapi.yaml` and the code disagree.
 - A user with an uploaded avatar has `default_avatar: ""`; the serializer declares the field so the schema allows that value.
-- Throttling: sign-up and email confirmation are public endpoints and have their own rates. The first-step check allows more requests than sign-up, because people fix typos a few times.
+- Throttling: sign-up and email verification are public endpoints and have their own rates. The first-step check allows more requests than sign-up, because people fix typos a few times.
 
 ### Settings and deployment
 
