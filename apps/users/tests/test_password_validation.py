@@ -22,7 +22,6 @@ def test_similar_to_name_message_is_proper_german() -> None:
 
 
 def test_similarity_message_stays_english_in_english() -> None:
-    # The admin runs in English (EnglishAdminMiddleware) and keeps Django's own wording.
     with translation.override("en"):
         errors = similarity_errors("adaexample")
 

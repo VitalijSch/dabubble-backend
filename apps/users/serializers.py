@@ -1,5 +1,3 @@
-from typing import Any
-
 from django.conf import settings
 from django.contrib.auth import password_validation
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -11,7 +9,6 @@ from .models import AVATAR_EXTENSIONS, DefaultAvatar, User
 
 
 class UserSerializer(serializers.ModelSerializer[User]):
-    # Declared so the schema says what the API really sends: "" when the user uploaded an avatar.
     default_avatar = serializers.ChoiceField(
         choices=DefaultAvatar.choices, allow_blank=True, read_only=True
     )
@@ -22,12 +19,14 @@ class UserSerializer(serializers.ModelSerializer[User]):
         read_only_fields = ("id", "email", "avatar", "default_avatar", "date_joined")
 
 
-class RegisterDetailsSerializer(serializers.Serializer[dict[str, Any]]):
-    """The first sign-up step: name, email, password and privacy policy. No avatar yet.
-
-    Used on its own to check the first step before the user picks an avatar, and as the base of
-    `RegisterSerializer`, so both steps follow exactly the same rules.
-    """
+class RegisterDetailsSerializer(serializers.Serializer[dict[str, object]]):
+    __doc__ = (
+        "The first sign-up step: name, email, password and privacy policy. No avatar yet.\n"
+        "\n"
+        "Used on its own to check the first step before the user picks an avatar, and as the base "
+        "of\n"
+        "`RegisterSerializer`, so both steps follow exactly the same rules."
+    )
 
     full_name = serializers.CharField(max_length=150)
     email = serializers.EmailField(max_length=254)
@@ -52,12 +51,6 @@ class RegisterDetailsSerializer(serializers.Serializer[dict[str, Any]]):
         return value
 
     def validate_password(self, value: str) -> str:
-        """Run Django's password validators, including "too similar to name/email".
-
-        This is a field check (not part of `validate`), so its errors come back together with the
-        other field errors instead of only after they are fixed. Name and email are therefore
-        taken as typed, before their own validation; that's fine for a similarity check.
-        """
         raw = self.initial_data
         unsaved_user = User(
             email=raw.get("email") if isinstance(raw.get("email"), str) else "",
@@ -71,7 +64,7 @@ class RegisterDetailsSerializer(serializers.Serializer[dict[str, Any]]):
 
 
 class RegisterSerializer(RegisterDetailsSerializer):
-    """Sign-up data. Send `avatar` (an image file) or `default_avatar`, not both."""
+    __doc__ = "Sign-up data. Send `avatar` (an image file) or `default_avatar`, not both."
 
     avatar = serializers.ImageField(
         required=False, validators=[FileExtensionValidator(AVATAR_EXTENSIONS)]
@@ -86,7 +79,7 @@ class RegisterSerializer(RegisterDetailsSerializer):
             )
         return value
 
-    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+    def validate(self, attrs: dict[str, object]) -> dict[str, object]:
         if bool(attrs.get("avatar")) == bool(attrs.get("default_avatar")):
             raise serializers.ValidationError(
                 {"avatar": "Lade ein eigenes Profilbild hoch oder wähle einen Standard-Avatar."}

@@ -1,19 +1,17 @@
 from datetime import datetime
-from typing import Any
 
+from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.auth.tokens import PasswordResetTokenGenerator
+
+from .models import User
 
 
 class EmailVerificationTokenGenerator(PasswordResetTokenGenerator):
-    """Tokens for the link in the confirmation email.
-
-    A token stops working once the email is verified (``email_verified_at`` is part of the hash)
-    and after ``PASSWORD_RESET_TIMEOUT`` (3 days by default).
-    """
-
     key_salt = "apps.users.tokens.EmailVerificationTokenGenerator"
 
-    def _make_hash_value(self, user: Any, timestamp: int) -> str:
+    def _make_hash_value(self, user: AbstractBaseUser, timestamp: int) -> str:
+        if not isinstance(user, User):
+            raise TypeError("Email confirmation tokens are only made for DABubble users.")
         verified_at: datetime | None = user.email_verified_at
         verified = "" if verified_at is None else verified_at.replace(microsecond=0, tzinfo=None)
         return f"{user.pk}{user.email}{user.is_active}{verified}{timestamp}"

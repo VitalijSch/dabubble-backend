@@ -1,5 +1,5 @@
 from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
-from rest_framework import generics, permissions, status
+from rest_framework import exceptions, generics, permissions, status
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -22,27 +22,30 @@ from .serializers import (
 )
 
 
-@extend_schema_view(get=extend_schema(responses={200: UserSerializer, 403: NOT_LOGGED_IN}))
+@extend_schema_view(
+    get=extend_schema(
+        description="The currently logged-in user.",
+        responses={200: UserSerializer, 403: NOT_LOGGED_IN},
+    )
+)
 class MeView(generics.RetrieveAPIView[User]):
-    """The currently logged-in user."""
-
     serializer_class = UserSerializer
 
     def get_object(self) -> User:
         user = self.request.user
-        assert isinstance(user, User)  # IsAuthenticated guarantees a real user  # noqa: S101
+        if not isinstance(user, User):
+            raise exceptions.NotAuthenticated
         return user
 
 
 class RegisterView(APIView):
-    """Create an account. The user must confirm their email before they can log in."""
-
     authentication_classes = ()
     permission_classes = (permissions.AllowAny,)
     throttle_classes = (ScopedRateThrottle,)
     throttle_scope = "register"
 
     @extend_schema(
+        description="Create an account. The user must confirm their email before they can log in.",
         request=RegisterSerializer,
         responses={
             201: OpenApiResponse(
@@ -56,7 +59,7 @@ class RegisterView(APIView):
     def post(self, request: Request) -> Response:
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        user = services.register_user(**serializer.validated_data)
+        user = services.register_user(services.SignUp(**serializer.validated_data))
         return Response(
             UserSerializer(user, context={"request": request}).data,
             status=status.HTTP_201_CREATED,
@@ -64,18 +67,20 @@ class RegisterView(APIView):
 
 
 class RegisterValidateView(APIView):
-    """Check the first sign-up step (name, email, password, privacy policy) without saving.
-
-    The frontend calls this on "Weiter", before the avatar step, so the user sees problems like
-    "email already in use" right away. `register` checks everything again: this is only a preview.
-    """
-
     authentication_classes = ()
     permission_classes = (permissions.AllowAny,)
     throttle_classes = (ScopedRateThrottle,)
     throttle_scope = "register_validate"
 
     @extend_schema(
+        description=(
+            "Check the first sign-up step (name, email, password, privacy policy) without saving.\n"
+            "\n"
+            'The frontend calls this on "Weiter", before the avatar step, '
+            "so the user sees problems like\n"
+            '"email already in use" right away. '
+            "`register` checks everything again: this is only a preview."
+        ),
         request=RegisterDetailsSerializer,
         responses={
             204: OpenApiResponse(description="The details are valid; continue to the avatar step."),
@@ -89,14 +94,13 @@ class RegisterValidateView(APIView):
 
 
 class VerifyEmailView(APIView):
-    """Confirm the email address with the `uid` and `token` from the email link."""
-
     authentication_classes = ()
     permission_classes = (permissions.AllowAny,)
     throttle_classes = (ScopedRateThrottle,)
     throttle_scope = "verify_email"
 
     @extend_schema(
+        description="Confirm the email address with the `uid` and `token` from the email link.",
         request=VerifyEmailSerializer,
         responses={
             204: OpenApiResponse(description="Email confirmed; the account is active."),

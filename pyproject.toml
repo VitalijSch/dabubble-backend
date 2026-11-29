@@ -45,12 +45,29 @@ line-length = 100
 extend-exclude = ["**/migrations/**"]
 
 [tool.ruff.lint]
-select = ["E", "W", "F", "I", "B", "UP", "DJ", "S", "SIM", "C4", "DTZ", "T20", "PT", "RUF", "N"]
+select = [
+  "E", "W", "F", "I", "B", "UP", "DJ", "S", "SIM", "C4", "DTZ", "T20", "PT", "RUF", "N",
+  "ANN", "ARG", "BLE", "C90", "ERA", "FBT", "PGH", "PIE", "PLR0913", "PLR2004", "RET", "TID",
+]
+
+[tool.ruff.lint.pylint]
+max-args = 3
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"typing.Any".msg = "Name the real type; see docs/CLEAN_CODE_PYTHON.md."
+"typing.cast".msg = "Narrow with isinstance instead of casting."
+"pytest.skip".msg = "Every test runs; see docs/CLEAN_CODE_PYTHON.md."
+"pytest.mark.skip".msg = "Every test runs; see docs/CLEAN_CODE_PYTHON.md."
+"pytest.mark.skipif".msg = "Every test runs; see docs/CLEAN_CODE_PYTHON.md."
+"pytest.mark.xfail".msg = "Every test runs; see docs/CLEAN_CODE_PYTHON.md."
 
 [tool.ruff.lint.per-file-ignores]
-"**/tests/**" = ["S101", "S105", "S106"]  # asserts and test passwords
+"**/tests/**" = ["S101", "S105", "S106"]
 "config/settings/*" = ["F403", "F405"]
-".claude/hooks/*" = ["S603", "S607"]  # runs the local ruff on a file path
+".claude/hooks/*" = ["S603", "S607"]
+"scripts/*" = ["S603", "S607"]
+"**/views.py" = ["ARG001", "ARG002"]
+"**/serializers.py" = ["FBT001"]
 
 [tool.mypy]
 python_version = "3.14"
@@ -59,12 +76,14 @@ plugins = ["mypy_django_plugin.main", "mypy_drf_plugin.main"]
 exclude = ["migrations/", ".venv/"]
 
 [[tool.mypy.overrides]]
-# These packages ship no type hints.
 module = ["channels.*", "daphne.*", "environ.*", "storages.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
-# factory_boy's declaration classes (Sequence, Faker, ...) have untyped constructors.
+module = ["apps.*.consumers"]
+disallow_subclassing_any = false
+
+[[tool.mypy.overrides]]
 module = ["apps.*.tests.factories"]
 disallow_untyped_calls = false
 

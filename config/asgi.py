@@ -1,27 +1,27 @@
-"""ASGI entry point: HTTP goes to Django, WebSockets go to Channels consumers."""
-
 import os
 
+from django.conf import settings
 from django.core.asgi import get_asgi_application
+from django.core.handlers.asgi import ASGIHandler
+
+
+def route_http_and_websockets(http_application: ASGIHandler) -> object:
+    from channels.auth import AuthMiddlewareStack
+    from channels.routing import ProtocolTypeRouter, URLRouter
+    from channels.security.websocket import OriginValidator
+
+    from config.routing import websocket_urlpatterns
+
+    return ProtocolTypeRouter(
+        {
+            "http": http_application,
+            "websocket": OriginValidator(
+                AuthMiddlewareStack(URLRouter(websocket_urlpatterns)),
+                settings.WEBSOCKET_ALLOWED_ORIGINS,
+            ),
+        }
+    )
+
 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.production")
-
-# Initialise Django before importing anything that touches models.
-django_asgi_app = get_asgi_application()
-
-from channels.auth import AuthMiddlewareStack  # noqa: E402
-from channels.routing import ProtocolTypeRouter, URLRouter  # noqa: E402
-from channels.security.websocket import OriginValidator  # noqa: E402
-from django.conf import settings  # noqa: E402
-
-from config.routing import websocket_urlpatterns  # noqa: E402
-
-application = ProtocolTypeRouter(
-    {
-        "http": django_asgi_app,
-        "websocket": OriginValidator(
-            AuthMiddlewareStack(URLRouter(websocket_urlpatterns)),
-            settings.WEBSOCKET_ALLOWED_ORIGINS,
-        ),
-    }
-)
+application = route_http_and_websockets(get_asgi_application())
