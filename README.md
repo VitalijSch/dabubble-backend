@@ -17,8 +17,7 @@ make install
 make db
 make migrate
 uv run python manage.py createsuperuser
-make dev          # http://localhost:8000
-make worker       # second terminal: runs background tasks
+make dev          # http://localhost:8000, with the background task worker
 ```
 
 Useful URLs locally:
@@ -51,8 +50,9 @@ Useful URLs locally:
 |---|---|
 | `make install` | Install all dependencies (`uv sync`) |
 | `make db` | Start PostgreSQL and Redis in Docker and wait until healthy |
-| `make dev` | Run the dev server (Daphne, HTTP + WebSockets) |
-| `make worker` | Run the background task worker (auto-reloads) |
+| `make dev` | Run the dev server and the background task worker together |
+| `make server` | Run only the dev server (Daphne, HTTP + WebSockets) |
+| `make worker` | Run only the background task worker (auto-reloads) |
 | `make migrate` | Apply database migrations |
 | `make test` | Run tests with coverage |
 | `make lint` | Ruff lint |

@@ -6,7 +6,7 @@ Django 6.1 on Python 3.14, PostgreSQL 19, Redis 8, managed with **uv** (never pi
 @docs/CLEAN_CODE_PYTHON.md
 
 ## Commands
-- `make db` then `make dev` — run locally on http://localhost:8000 (`make worker` for background tasks)
+- `make db` then `make dev` — run locally on http://localhost:8000 together with the background task worker (`make server` / `make worker` run one alone)
 - `make check` — format check, lint, mypy, comment check, Django checks, missing-migration check, tests. **Run before saying you're done.**
 - `make schema` — regenerate `openapi.yaml` (the API contract) after API changes
 - `uv run pytest apps/<app>/tests/test_x.py` — run one test file
