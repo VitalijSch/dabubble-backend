@@ -1,8 +1,9 @@
-.PHONY: install db dev worker migrate test lint format format-check typecheck comments schema check
+.PHONY: install db dev server worker migrate test lint format format-check typecheck comments schema check
 
 install:   ; uv sync
 db:        ; docker compose up -d --wait db redis
-dev:       ; uv run python manage.py runserver
+dev:       ; $(MAKE) -j2 server worker
+server:    ; uv run python manage.py runserver
 worker:    ; uv run python manage.py db_worker --reload
 migrate:   ; uv run python manage.py migrate
 test:      ; uv run pytest --cov
