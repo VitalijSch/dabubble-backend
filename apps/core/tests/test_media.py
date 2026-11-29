@@ -18,7 +18,7 @@ def reload_urls() -> None:
 
 
 @pytest.fixture
-def media_file(settings: Settings, tmp_path: Path) -> str:
+def uploaded_file_url(settings: Settings, tmp_path: Path) -> str:
     settings.MEDIA_ROOT = tmp_path
     (tmp_path / "avatars").mkdir()
     (tmp_path / "avatars" / "x.png").write_bytes(b"png-bytes")
@@ -31,21 +31,23 @@ def _restore_urls() -> Iterator[None]:
     reload_urls()
 
 
-def test_dev_server_serves_uploaded_files(settings: Settings, media_file: str) -> None:
+def test_dev_server_serves_uploaded_files(settings: Settings, uploaded_file_url: str) -> None:
     settings.DEBUG = True
     reload_urls()
 
-    response = Client().get(media_file)
+    response = Client().get(uploaded_file_url)
 
     assert response.status_code == HTTPStatus.OK
     assert isinstance(response, FileResponse)
     assert b"".join(response.streaming_content) == b"png-bytes"
 
 
-def test_uploaded_files_are_not_served_without_debug(settings: Settings, media_file: str) -> None:
+def test_uploaded_files_are_not_served_without_debug(
+    settings: Settings, uploaded_file_url: str
+) -> None:
     settings.DEBUG = False
     reload_urls()
 
-    response = Client().get(media_file)
+    response = Client().get(uploaded_file_url)
 
     assert response.status_code == HTTPStatus.NOT_FOUND

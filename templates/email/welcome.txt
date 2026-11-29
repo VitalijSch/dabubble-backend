@@ -1,6 +1,0 @@
-{% autoescape off %}Hallo {{ user.full_name }},
-
-willkommen bei DABubble! Dein Konto für {{ user.email }} ist bereit.
-
-— Dein DABubble-Team
-{% endautoescape %}

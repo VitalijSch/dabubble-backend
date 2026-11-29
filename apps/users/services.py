@@ -2,14 +2,20 @@ from dataclasses import dataclass
 
 from django.conf import settings
 from django.core.files.uploadedfile import UploadedFile
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
-from django.utils.encoding import force_str
-from django.utils.http import urlsafe_base64_decode
 
 from .models import User
 from .tasks import send_verification_email
-from .tokens import email_verification_token
+from .tokens import InvalidVerificationLinkError, email_verification_token, user_with_uid
+
+
+class PrivacyPolicyNotAcceptedError(Exception):
+    pass
+
+
+class EmailAlreadyTakenError(Exception):
+    pass
 
 
 @dataclass(frozen=True)
@@ -22,35 +28,52 @@ class SignUp:
     default_avatar: str = ""
 
 
-def register_user(sign_up: SignUp) -> User:
-    if sign_up.accept_privacy_policy is not True:
-        raise ValueError("The privacy policy must be accepted to register.")
-    extra: dict[str, object] = (
-        {"avatar": sign_up.avatar} if sign_up.avatar else {"default_avatar": sign_up.default_avatar}
-    )
+def create_account(sign_up: SignUp) -> User:
+    if not sign_up.accept_privacy_policy:
+        raise PrivacyPolicyNotAcceptedError
     with transaction.atomic():
-        user = User.objects.create_user(
-            email=sign_up.email,
-            password=sign_up.password,
-            full_name=sign_up.full_name,
-            is_active=False,
-            privacy_policy_accepted_at=timezone.now(),
-            privacy_policy_version=settings.PRIVACY_POLICY_VERSION,
-            **extra,
-        )
+        user = create_inactive_user(sign_up)
         transaction.on_commit(lambda: send_verification_email.enqueue(user.pk))
     return user
 
 
-def verify_email(*, uid: str, token: str) -> User | None:
+def create_inactive_user(sign_up: SignUp) -> User:
     try:
-        user = User.objects.get(pk=int(force_str(urlsafe_base64_decode(uid))))
-    except ValueError, OverflowError, User.DoesNotExist:
-        return None
-    if user.email_verified_at is not None or not email_verification_token.check_token(user, token):
-        return None
+        with transaction.atomic():
+            return User.objects.create_user(
+                email=sign_up.email,
+                password=sign_up.password,
+                full_name=sign_up.full_name,
+                is_active=False,
+                privacy_policy_accepted_at=timezone.now(),
+                privacy_policy_version=settings.PRIVACY_POLICY_VERSION,
+                **avatar_fields(sign_up),
+            )
+    except IntegrityError as error:
+        if User.objects.is_email_taken(sign_up.email):
+            raise EmailAlreadyTakenError from error
+        raise
 
+
+def avatar_fields(sign_up: SignUp) -> dict[str, object]:
+    if sign_up.avatar:
+        return {"avatar": sign_up.avatar}
+    return {"default_avatar": sign_up.default_avatar}
+
+
+def verify_email(*, uid: str, token: str) -> User:
+    user = user_with_uid(uid)
+    if not is_unused_link_of(user, token):
+        raise InvalidVerificationLinkError
+    activate(user)
+    return user
+
+
+def is_unused_link_of(user: User, token: str) -> bool:
+    return user.email_verified_at is None and email_verification_token.check_token(user, token)
+
+
+def activate(user: User) -> None:
     user.is_active = True
     user.email_verified_at = timezone.now()
     user.save(update_fields=["is_active", "email_verified_at"])
-    return user

@@ -10,18 +10,27 @@ GERMAN_MESSAGES = {
 }
 
 
+def is_german_active() -> bool:
+    return (translation.get_language() or "").startswith("de")
+
+
 class GermanUserAttributeSimilarityValidator(UserAttributeSimilarityValidator):
     def validate(self, password: str, user: User | None = None) -> None:
-        if not (translation.get_language() or "").startswith("de"):
+        if not is_german_active():
             super().validate(password, user)
             return
         for attribute in self.user_attributes:
-            single = UserAttributeSimilarityValidator((attribute,), self.max_similarity)
-            try:
-                single.validate(password, user)
-            except ValidationError as error:
-                if attribute not in GERMAN_MESSAGES:
-                    raise
-                raise ValidationError(
-                    GERMAN_MESSAGES[attribute], code="password_too_similar"
-                ) from error
+            self.validate_in_german(attribute, password, user)
+
+    def validate_in_german(self, attribute: str, password: str, user: User | None) -> None:
+        one_attribute_validator = UserAttributeSimilarityValidator(
+            (attribute,), self.max_similarity
+        )
+        german_message = GERMAN_MESSAGES.get(attribute)
+        if german_message is None:
+            one_attribute_validator.validate(password, user)
+            return
+        try:
+            one_attribute_validator.validate(password, user)
+        except ValidationError as error:
+            raise ValidationError(german_message, code="password_too_similar") from error

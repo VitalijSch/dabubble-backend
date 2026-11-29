@@ -20,7 +20,7 @@ def test_api_stays_german_after_an_admin_request() -> None:
     client = Client()
     client.get(reverse("admin:login"))
 
-    response = client.post(reverse("users:register"), {}, content_type="application/json")
+    response = client.post(reverse("users:sign-up"), {}, content_type="application/json")
 
     assert response.json()["email"] == ["Dieses Feld ist zwingend erforderlich."]
     assert translation.get_language() == "de"
