@@ -25,8 +25,16 @@ class UserSerializer(serializers.ModelSerializer[User]):
 
     class Meta:
         model = User
-        fields = ("id", "email", "full_name", "avatar", "default_avatar", "date_joined")
-        read_only_fields = ("id", "email", "avatar", "default_avatar", "date_joined")
+        fields = (
+            "id",
+            "email",
+            "full_name",
+            "avatar",
+            "default_avatar",
+            "date_joined",
+            "is_guest",
+        )
+        read_only_fields = ("id", "email", "avatar", "default_avatar", "date_joined", "is_guest")
 
 
 class SignUpDetailsSerializer(serializers.Serializer[dict[str, object]]):
@@ -103,3 +111,10 @@ class SignUpSerializer(SignUpDetailsSerializer):
 class VerifyEmailSerializer(serializers.Serializer[dict[str, str]]):
     uid = serializers.CharField(max_length=64)
     token = serializers.CharField(max_length=128)
+
+
+class LoginSerializer(serializers.Serializer[dict[str, str]]):
+    email = serializers.EmailField(max_length=EMAIL_MAX_LENGTH)
+    password = serializers.CharField(
+        write_only=True, trim_whitespace=False, style={"input_type": "password"}
+    )
