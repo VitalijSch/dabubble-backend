@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime
 from pathlib import PurePath
 from typing import ClassVar
 
@@ -14,6 +15,8 @@ AVATAR_EXTENSIONS = ["jpg", "jpeg", "png", "webp"]
 FULL_NAME_MAX_LENGTH = 150
 EMAIL_MAX_LENGTH = 254
 ONE_AVATAR_REQUIRED = "Upload an avatar or choose a default one, not both."
+GUEST_NAME = "Gast"
+GUEST_EMAIL_DOMAIN = "guest.invalid"
 
 
 class DefaultAvatar(models.TextChoices):
@@ -58,6 +61,17 @@ class EmailUserManager(BaseUserManager["User"]):
         return self.filter(
             email=normalized_email(email), is_active=False, email_verified_at__isnull=True
         )
+
+    def create_guest(self) -> User:
+        return self.create_user(
+            email=f"guest-{uuid.uuid4().hex}@{GUEST_EMAIL_DOMAIN}",
+            full_name=GUEST_NAME,
+            default_avatar=DefaultAvatar.AVATAR_0,
+            is_guest=True,
+        )
+
+    def guests_joined_before(self, moment: datetime) -> models.QuerySet[User]:
+        return self.filter(is_guest=True, date_joined__lt=moment)
 
     def create_user(self, email: str, password: str | None = None, **extra_fields: object) -> User:
         extra_fields.setdefault("is_staff", False)
@@ -104,6 +118,11 @@ class User(AbstractBaseUser, PermissionsMixin):
         ),
     )
     date_joined = models.DateTimeField(gettext_lazy("date joined"), default=timezone.now)
+    is_guest = models.BooleanField(
+        "guest",
+        default=False,
+        help_text="Temporary account from the guest login, deleted after GUEST_ACCOUNT_LIFETIME.",
+    )
 
     EMAIL_FIELD = "email"
     USERNAME_FIELD = "email"

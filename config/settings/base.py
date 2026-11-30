@@ -1,3 +1,4 @@
+from datetime import timedelta
 from pathlib import Path
 
 import environ
@@ -104,6 +105,8 @@ STORAGES: dict[str, dict[str, object]] = {
 BYTES_PER_MEGABYTE = 1024 * 1024
 AVATAR_MAX_UPLOAD_SIZE = 2 * BYTES_PER_MEGABYTE
 
+GUEST_ACCOUNT_LIFETIME = timedelta(hours=24)
+
 PRIVACY_POLICY_VERSION = env("PRIVACY_POLICY_VERSION", default="2026-11-27")
 
 ADMIN_URL = env("DJANGO_ADMIN_URL", default="admin/")
@@ -156,6 +159,7 @@ REST_FRAMEWORK = {
         "verify_email": "30/hour",
         "login": "30/hour",
         "login_email": "10/hour",
+        "guest_login": "20/hour",
     },
     "NUM_PROXIES": 0,
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",

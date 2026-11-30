@@ -12,8 +12,15 @@ class UserAdmin(BaseUserAdmin[User]):
     add_form = UserCreationAdminForm
 
     ordering = ("email",)
-    list_display = ("email", "full_name", "is_staff", "is_active", "email_verified_at")
-    list_filter = ("is_staff", "is_superuser", "is_active", "groups")
+    list_display = (
+        "email",
+        "full_name",
+        "is_staff",
+        "is_active",
+        "is_guest",
+        "email_verified_at",
+    )
+    list_filter = ("is_staff", "is_superuser", "is_active", "is_guest", "groups")
     search_fields = ("email", "full_name")
 
     fieldsets = (
@@ -21,7 +28,16 @@ class UserAdmin(BaseUserAdmin[User]):
         (_("Personal info"), {"fields": ("full_name", "avatar", "default_avatar")}),
         (
             _("Permissions"),
-            {"fields": ("is_active", "is_staff", "is_superuser", "groups", "user_permissions")},
+            {
+                "fields": (
+                    "is_active",
+                    "is_guest",
+                    "is_staff",
+                    "is_superuser",
+                    "groups",
+                    "user_permissions",
+                )
+            },
         ),
         (_("Important dates"), {"fields": ("last_login", "date_joined", "email_verified_at")}),
         (
@@ -29,7 +45,7 @@ class UserAdmin(BaseUserAdmin[User]):
             {"fields": ("privacy_policy_accepted_at", "privacy_policy_version")},
         ),
     )
-    readonly_fields = ("privacy_policy_accepted_at", "privacy_policy_version")
+    readonly_fields = ("is_guest", "privacy_policy_accepted_at", "privacy_policy_version")
     add_fieldsets = (
         (
             None,

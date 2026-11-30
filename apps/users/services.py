@@ -8,7 +8,7 @@ from django.http import HttpRequest
 from django.utils import timezone
 
 from .models import User, normalized_email
-from .tasks import send_verification_email
+from .tasks import delete_expired_guests, send_verification_email
 from .tokens import InvalidVerificationLinkError, email_verification_token, user_with_uid
 
 
@@ -115,6 +115,21 @@ def authenticated_user(request: HttpRequest, credentials: Credentials) -> User:
 def is_awaiting_verification(credentials: Credentials) -> bool:
     waiting = User.objects.awaiting_verification(credentials.email)
     return any(user.check_password(credentials.password) for user in waiting)
+
+
+def log_in_as_guest(request: HttpRequest) -> User:
+    current_user = auth.get_user(request)
+    if isinstance(current_user, User) and current_user.is_guest:
+        return current_user
+    return start_guest_session(request)
+
+
+def start_guest_session(request: HttpRequest) -> User:
+    guest = User.objects.create_guest()
+    auth.login(request, guest)
+    request.session.set_expiry(guest.date_joined + settings.GUEST_ACCOUNT_LIFETIME)
+    transaction.on_commit(delete_expired_guests.enqueue)
+    return guest
 
 
 def log_out(request: HttpRequest) -> None:

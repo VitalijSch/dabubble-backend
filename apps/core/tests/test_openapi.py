@@ -121,6 +121,7 @@ def test_field_errors_are_documented(schema: SchemaNode, case: FieldErrorsCase) 
         "/api/v1/auth/sign-up/check/",
         "/api/v1/auth/verify-email/",
         "/api/v1/auth/login/",
+        "/api/v1/auth/guest-login/",
     ],
 )
 def test_rate_limit_is_documented(schema: SchemaNode, path: str) -> None:
@@ -146,13 +147,16 @@ def test_field_errors_and_detail_are_both_documented(
     assert {"$ref": f"#/components/schemas/{field_errors_component}"} in options
 
 
-@pytest.mark.parametrize("path", ["/api/v1/auth/login/", "/api/v1/auth/logout/"])
+@pytest.mark.parametrize(
+    "path", ["/api/v1/auth/login/", "/api/v1/auth/guest-login/", "/api/v1/auth/logout/"]
+)
 def test_failed_csrf_check_is_documented(schema: SchemaNode, path: str) -> None:
     assert response_schema(schema, path, "403") == component(schema, "ErrorDetail")
 
 
-def test_login_answers_with_the_user(schema: SchemaNode) -> None:
-    assert response_schema(schema, "/api/v1/auth/login/", "200") == component(schema, "User")
+@pytest.mark.parametrize("path", ["/api/v1/auth/login/", "/api/v1/auth/guest-login/"])
+def test_login_answers_with_the_user(schema: SchemaNode, path: str) -> None:
+    assert response_schema(schema, path, "200") == component(schema, "User")
 
 
 def test_me_documents_missing_login(schema: SchemaNode) -> None:

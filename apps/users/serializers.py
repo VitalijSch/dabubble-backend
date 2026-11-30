@@ -25,8 +25,16 @@ class UserSerializer(serializers.ModelSerializer[User]):
 
     class Meta:
         model = User
-        fields = ("id", "email", "full_name", "avatar", "default_avatar", "date_joined")
-        read_only_fields = ("id", "email", "avatar", "default_avatar", "date_joined")
+        fields = (
+            "id",
+            "email",
+            "full_name",
+            "avatar",
+            "default_avatar",
+            "date_joined",
+            "is_guest",
+        )
+        read_only_fields = ("id", "email", "avatar", "default_avatar", "date_joined", "is_guest")
 
 
 class SignUpDetailsSerializer(serializers.Serializer[dict[str, object]]):

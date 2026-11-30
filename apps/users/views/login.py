@@ -1,3 +1,6 @@
+from datetime import timedelta
+
+from django.conf import settings
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import ensure_csrf_cookie
 from drf_spectacular.utils import OpenApiResponse, extend_schema
@@ -19,6 +22,7 @@ WRONG_CREDENTIALS = "E-Mail-Adresse oder Passwort ist falsch."
 EMAIL_NOT_VERIFIED = (
     "Bitte bestätige zuerst deine E-Mail-Adresse. Den Link findest du in unserer E-Mail."
 )
+GUEST_ACCOUNT_LIFETIME_HOURS = settings.GUEST_ACCOUNT_LIFETIME // timedelta(hours=1)
 
 
 class CsrfView(PublicView):
@@ -65,6 +69,35 @@ class LoginView(PublicView):
         serializer = LoginSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         return log_in_or_explain(request, services.Credentials(**serializer.validated_data))
+
+
+class GuestLoginView(PublicView):
+    permission_classes = (HasValidCsrfToken,)
+    throttle_scope = "guest_login"
+
+    @extend_schema(
+        description=(
+            "Log in as a guest, without an account, and start a session (`sessionid` cookie).\n"
+            "\n"
+            'Every guest gets a temporary account named "Gast" (`is_guest: true`). '
+            "Calling it again while logged in as a guest keeps the same guest. "
+            f"The session and the guest account end {GUEST_ACCOUNT_LIFETIME_HOURS} hours after "
+            "the guest login; "
+            "logging out ends the session right away.\n"
+            "\n"
+            "Needs the `X-CSRFToken` header (see `auth/csrf/`). "
+            "Logging in changes the CSRF token, so read the cookie again for every request."
+        ),
+        request=None,
+        responses={
+            200: OpenApiResponse(response=UserSerializer, description="Logged in as a guest."),
+            403: CSRF_CHECK_FAILED,
+            429: RATE_LIMITED,
+        },
+    )
+    def post(self, request: Request) -> Response:
+        guest = services.log_in_as_guest(request)
+        return Response(UserSerializer(guest, context={"request": request}).data)
 
 
 class LogoutView(APIView):

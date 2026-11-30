@@ -5,6 +5,7 @@ from django.conf import settings
 from django.core.mail import send_mail
 from django.tasks import task
 from django.template.loader import render_to_string
+from django.utils import timezone
 
 from .models import User
 from .tokens import email_verification_token, uid_of
@@ -33,3 +34,9 @@ def verification_link(user: User) -> str:
 
 def link_valid_days() -> int:
     return timedelta(seconds=settings.PASSWORD_RESET_TIMEOUT).days
+
+
+@task()
+def delete_expired_guests() -> None:
+    oldest_allowed_join = timezone.now() - settings.GUEST_ACCOUNT_LIFETIME
+    User.objects.guests_joined_before(oldest_allowed_join).delete()

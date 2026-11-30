@@ -76,7 +76,7 @@ config/
   asgi.py           HTTP + WebSocket entry point (production)
 apps/
   core/             TimeStampedModel, health check, example WebSocket consumer
-  users/            custom User model, sign-up, email verification, login/logout, /api/v1/me/
+  users/            custom User model, sign-up, email verification, login/logout, guest login, /api/v1/me/
 templates/          project templates (email/ for email bodies)
 static/             project static files
 ```
@@ -85,6 +85,7 @@ static/             project static files
 
 - **Auth:** session cookies (see [ADR 0002](docs/adr/0002-login-with-session-cookies.md)). The frontend sends requests with `credentials: "include"`, and for unsafe methods it sends the `X-CSRFToken` header from the `csrftoken` cookie. Allowed frontend origins are set in `DJANGO_CORS_ALLOWED_ORIGINS`, `DJANGO_CSRF_TRUSTED_ORIGINS` and `DJANGO_WEBSOCKET_ALLOWED_ORIGINS`.
 - **Login flow:** `GET /api/v1/auth/csrf/` once (sets the `csrftoken` cookie), then `POST /api/v1/auth/login/` with `{email, password}`; it answers with the user and sets the `sessionid` cookie. Logging in changes the CSRF token, so read the cookie on every request. `POST /api/v1/auth/logout/` ends the session.
+- **Guest login:** `POST /api/v1/auth/guest-login/` (no body, same CSRF rules) creates a temporary guest account named "Gast" (`is_guest: true`) and logs it in. Guest accounts and their sessions end after 24 hours (see [ADR 0003](docs/adr/0003-guest-login.md)).
 - **API contract:** [`openapi.yaml`](openapi.yaml) describes every endpoint: request fields, responses and error bodies. It's generated from the code with `make schema` and committed, so every API change shows up in the pull request diff. A test fails when it's out of date.
 - **Browse it:** http://localhost:8000/api/docs/ (Swagger UI, local only) lists every endpoint and lets you try it.
 - **TypeScript types:** the frontend generates its types from `openapi.yaml` (see the frontend README); never write API types by hand.

@@ -52,6 +52,14 @@ def log_in_without_csrf_token(browser: APIClient, form: dict[str, str]) -> ApiAn
     return browser.post(reverse("users:login"), form, format="json")
 
 
+def log_in_as_guest(browser: APIClient) -> ApiAnswer:
+    return browser.post(reverse("users:guest-login"), headers=csrf_header_of(browser))
+
+
+def log_in_as_guest_without_csrf_token(browser: APIClient) -> ApiAnswer:
+    return browser.post(reverse("users:guest-login"))
+
+
 def log_out(browser: APIClient) -> ApiAnswer:
     return browser.post(reverse("users:logout"), headers=csrf_header_of(browser))
 
