@@ -56,3 +56,7 @@ def validation_or_detail_error_response[Data](
 
 RATE_LIMITED = _error_response("Too many requests. Try again later.")
 NOT_LOGGED_IN = _error_response("Not logged in.")
+CSRF_CHECK_FAILED = _error_response(
+    "The CSRF check failed: the `csrftoken` cookie or the `X-CSRFToken` header is missing or "
+    "wrong. Fetch a new cookie from `auth/csrf/` and try again."
+)

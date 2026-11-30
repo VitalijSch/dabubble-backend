@@ -544,6 +544,7 @@ dependencies = [
     { name = "drf-spectacular" },
     { name = "pillow" },
     { name = "psycopg", extra = ["binary", "pool"] },
+    { name = "redis" },
     { name = "sentry-sdk" },
     { name = "whitenoise" },
 ]
@@ -577,6 +578,7 @@ requires-dist = [
     { name = "drf-spectacular", specifier = ">=0.30.0" },
     { name = "pillow", specifier = ">=13.0.0" },
     { name = "psycopg", extras = ["binary", "pool"], specifier = ">=3.3.9" },
+    { name = "redis", specifier = ">=8.2.0" },
     { name = "sentry-sdk", specifier = ">=3.0.0" },
     { name = "whitenoise", specifier = ">=6.12.0" },
 ]

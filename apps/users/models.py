@@ -54,6 +54,11 @@ class EmailUserManager(BaseUserManager["User"]):
     def is_email_taken(self, email: str) -> bool:
         return self.filter(email__iexact=normalized_email(email)).exists()
 
+    def awaiting_verification(self, email: str) -> models.QuerySet[User]:
+        return self.filter(
+            email=normalized_email(email), is_active=False, email_verified_at__isnull=True
+        )
+
     def create_user(self, email: str, password: str | None = None, **extra_fields: object) -> User:
         extra_fields.setdefault("is_staff", False)
         extra_fields.setdefault("is_superuser", False)

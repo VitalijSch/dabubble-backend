@@ -1,51 +1,27 @@
-from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
-from rest_framework import exceptions, generics, permissions, serializers, status
+from drf_spectacular.utils import OpenApiResponse, extend_schema
+from rest_framework import serializers, status
 from rest_framework.request import Request
 from rest_framework.response import Response
-from rest_framework.throttling import ScopedRateThrottle
-from rest_framework.views import APIView
 
 from apps.core.openapi import (
-    NOT_LOGGED_IN,
     RATE_LIMITED,
     validation_error_response,
     validation_or_detail_error_response,
 )
-
-from . import services
-from .models import User
-from .serializers import (
+from apps.users import services
+from apps.users.models import User
+from apps.users.serializers import (
     EMAIL_TAKEN,
     SignUpDetailsSerializer,
     SignUpSerializer,
     UserSerializer,
     VerifyEmailSerializer,
 )
-from .tokens import InvalidVerificationLinkError
+from apps.users.tokens import InvalidVerificationLinkError
+
+from .public import PublicView
 
 LINK_UNUSABLE = "Dieser Link ist ungültig, abgelaufen oder wurde bereits verwendet."
-
-
-@extend_schema_view(
-    get=extend_schema(
-        description="The currently logged-in user.",
-        responses={200: UserSerializer, 403: NOT_LOGGED_IN},
-    )
-)
-class MeView(generics.RetrieveAPIView[User]):
-    serializer_class = UserSerializer
-
-    def get_object(self) -> User:
-        user = self.request.user
-        if not isinstance(user, User):
-            raise exceptions.NotAuthenticated
-        return user
-
-
-class PublicView(APIView):
-    authentication_classes = ()
-    permission_classes = (permissions.AllowAny,)
-    throttle_classes = (ScopedRateThrottle,)
 
 
 class SignUpView(PublicView):

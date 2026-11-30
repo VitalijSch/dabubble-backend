@@ -4,6 +4,88 @@ info:
   version: 1.0.0
   description: REST API for the DABubble frontend.
 paths:
+  /api/v1/auth/csrf/:
+    get:
+      operationId: auth_csrf_retrieve
+      description: Set the `csrftoken` cookie. Call it once before the first `POST`
+        (for example before logging in) and send the cookie's value as `X-CSRFToken`.
+      tags:
+      - auth
+      security:
+      - {}
+      responses:
+        '204':
+          description: The `csrftoken` cookie is set.
+  /api/v1/auth/login/:
+    post:
+      operationId: auth_login_create
+      description: |-
+        Log in with email and password and start a session (`sessionid` cookie).
+
+        Needs the `X-CSRFToken` header (see `auth/csrf/`). Logging in changes the CSRF token, so read the cookie again for every request.
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: Logged in.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginError'
+          description: '`email`/`password` missing or malformed (field errors), or
+            the login failed (`detail`): wrong email or password, or the email address
+            is not verified yet.'
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetail'
+          description: 'The CSRF check failed: the `csrftoken` cookie or the `X-CSRFToken`
+            header is missing or wrong. Fetch a new cookie from `auth/csrf/` and try
+            again.'
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetail'
+          description: Too many requests. Try again later.
+  /api/v1/auth/logout/:
+    post:
+      operationId: auth_logout_create
+      description: End the session. Succeeds even when nobody is logged in.
+      tags:
+      - auth
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '204':
+          description: Logged out.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetail'
+          description: 'The CSRF check failed: the `csrftoken` cookie or the `X-CSRFToken`
+            header is missing or wrong. Fetch a new cookie from `auth/csrf/` and try
+            again.'
   /api/v1/auth/sign-up/:
     post:
       operationId: auth_sign_up_create
@@ -174,6 +256,41 @@ components:
           type: string
       required:
       - detail
+    LoginError:
+      oneOf:
+      - $ref: '#/components/schemas/LoginValidationError'
+      - $ref: '#/components/schemas/ErrorDetail'
+    LoginRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+          maxLength: 254
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - email
+      - password
+    LoginValidationError:
+      type: object
+      description: 'Field errors: one or more German messages per invalid field (Login).'
+      properties:
+        email:
+          type: array
+          items:
+            type: string
+        password:
+          type: array
+          items:
+            type: string
+        non_field_errors:
+          type: array
+          items:
+            type: string
     SignUpDetailsRequest:
       type: object
       description: |-

@@ -18,6 +18,7 @@ dependencies = [
     "drf-spectacular>=0.30.0",
     "pillow>=13.0.0",
     "psycopg[binary,pool]>=3.3.9",
+    "redis>=8.2.0",
     "sentry-sdk>=3.0.0",
     "whitenoise>=6.12.0",
 ]
@@ -67,6 +68,7 @@ max-args = 3
 ".claude/hooks/*" = ["S603", "S607"]
 "scripts/*" = ["S603", "S607"]
 "**/views.py" = ["ARG001", "ARG002"]
+"**/views/*.py" = ["ARG001", "ARG002"]
 "**/serializers.py" = ["FBT001"]
 
 [tool.mypy]
@@ -85,6 +87,10 @@ disallow_subclassing_any = false
 
 [[tool.mypy.overrides]]
 module = ["apps.*.tests.factories"]
+disallow_untyped_calls = false
+
+[[tool.mypy.overrides]]
+module = ["apps.core.schema_extensions"]
 disallow_untyped_calls = false
 
 [tool.django-stubs]

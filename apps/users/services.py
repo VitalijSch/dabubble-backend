@@ -1,11 +1,13 @@
 from dataclasses import dataclass
 
 from django.conf import settings
+from django.contrib import auth
 from django.core.files.uploadedfile import UploadedFile
 from django.db import IntegrityError, transaction
+from django.http import HttpRequest
 from django.utils import timezone
 
-from .models import User
+from .models import User, normalized_email
 from .tasks import send_verification_email
 from .tokens import InvalidVerificationLinkError, email_verification_token, user_with_uid
 
@@ -16,6 +18,20 @@ class PrivacyPolicyNotAcceptedError(Exception):
 
 class EmailAlreadyTakenError(Exception):
     pass
+
+
+class WrongCredentialsError(Exception):
+    pass
+
+
+class EmailNotVerifiedError(Exception):
+    pass
+
+
+@dataclass(frozen=True)
+class Credentials:
+    email: str
+    password: str
 
 
 @dataclass(frozen=True)
@@ -77,3 +93,29 @@ def activate(user: User) -> None:
     user.is_active = True
     user.email_verified_at = timezone.now()
     user.save(update_fields=["is_active", "email_verified_at"])
+
+
+def log_in(request: HttpRequest, credentials: Credentials) -> User:
+    user = authenticated_user(request, credentials)
+    auth.login(request, user)
+    return user
+
+
+def authenticated_user(request: HttpRequest, credentials: Credentials) -> User:
+    user = auth.authenticate(
+        request, email=normalized_email(credentials.email), password=credentials.password
+    )
+    if isinstance(user, User):
+        return user
+    if is_awaiting_verification(credentials):
+        raise EmailNotVerifiedError
+    raise WrongCredentialsError
+
+
+def is_awaiting_verification(credentials: Credentials) -> bool:
+    waiting = User.objects.awaiting_verification(credentials.email)
+    return any(user.check_password(credentials.password) for user in waiting)
+
+
+def log_out(request: HttpRequest) -> None:
+    auth.logout(request)

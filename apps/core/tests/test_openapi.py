@@ -116,19 +116,43 @@ def test_field_errors_are_documented(schema: SchemaNode, case: FieldErrorsCase) 
 
 @pytest.mark.parametrize(
     "path",
-    ["/api/v1/auth/sign-up/", "/api/v1/auth/sign-up/check/", "/api/v1/auth/verify-email/"],
+    [
+        "/api/v1/auth/sign-up/",
+        "/api/v1/auth/sign-up/check/",
+        "/api/v1/auth/verify-email/",
+        "/api/v1/auth/login/",
+    ],
 )
 def test_rate_limit_is_documented(schema: SchemaNode, path: str) -> None:
     assert response_schema(schema, path, "429") == component(schema, "ErrorDetail")
 
 
-def test_verify_email_documents_both_error_shapes(schema: SchemaNode) -> None:
-    response = node_at(schema, "paths", "/api/v1/auth/verify-email/", "post", "responses", "400")
+@pytest.mark.parametrize(
+    ("path", "field_errors_component"),
+    [
+        ("/api/v1/auth/verify-email/", "VerifyEmailValidationError"),
+        ("/api/v1/auth/login/", "LoginValidationError"),
+    ],
+    ids=["verify email", "login"],
+)
+def test_field_errors_and_detail_are_both_documented(
+    schema: SchemaNode, path: str, field_errors_component: str
+) -> None:
+    response = node_at(schema, "paths", path, "post", "responses", "400")
     options = referenced_component(schema, response)["oneOf"]
 
     assert isinstance(options, list)
     assert {"$ref": "#/components/schemas/ErrorDetail"} in options
-    assert {"$ref": "#/components/schemas/VerifyEmailValidationError"} in options
+    assert {"$ref": f"#/components/schemas/{field_errors_component}"} in options
+
+
+@pytest.mark.parametrize("path", ["/api/v1/auth/login/", "/api/v1/auth/logout/"])
+def test_failed_csrf_check_is_documented(schema: SchemaNode, path: str) -> None:
+    assert response_schema(schema, path, "403") == component(schema, "ErrorDetail")
+
+
+def test_login_answers_with_the_user(schema: SchemaNode) -> None:
+    assert response_schema(schema, "/api/v1/auth/login/", "200") == component(schema, "User")
 
 
 def test_me_documents_missing_login(schema: SchemaNode) -> None:
