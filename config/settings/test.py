@@ -1,3 +1,5 @@
+import secrets
+
 from .base import *
 
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
@@ -12,6 +14,8 @@ STORAGES = {
 }
 
 API_DOCS_ENABLED = True
+GOOGLE_CLIENT_ID = "dabubble-test.apps.googleusercontent.com"
+GOOGLE_CLIENT_SECRET = secrets.token_urlsafe()
 WEBSOCKET_ALLOWED_ORIGINS = ["http://testserver"]
 
 WHITENOISE_AUTOREFRESH = True

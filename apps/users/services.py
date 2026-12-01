@@ -7,7 +7,8 @@ from django.db import IntegrityError, transaction
 from django.http import HttpRequest
 from django.utils import timezone
 
-from .models import User, normalized_email
+from . import google
+from .models import FULL_NAME_MAX_LENGTH, DefaultAvatar, User, normalized_email
 from .tasks import delete_expired_guests, send_verification_email
 from .tokens import InvalidVerificationLinkError, email_verification_token, user_with_uid
 
@@ -25,6 +26,14 @@ class WrongCredentialsError(Exception):
 
 
 class EmailNotVerifiedError(Exception):
+    pass
+
+
+class GoogleEmailNotVerifiedError(Exception):
+    pass
+
+
+class GoogleAccountRefusedError(Exception):
     pass
 
 
@@ -130,6 +139,78 @@ def start_guest_session(request: HttpRequest) -> User:
     request.session.set_expiry(guest.date_joined + settings.GUEST_ACCOUNT_LIFETIME)
     transaction.on_commit(delete_expired_guests.enqueue)
     return guest
+
+
+def log_in_with_google(request: HttpRequest) -> User:
+    user = find_or_create_google_user(google.account_from_callback(request))
+    auth.login(request, user)
+    return user
+
+
+def find_or_create_google_user(account: google.GoogleAccount) -> User:
+    if not account.is_email_verified:
+        raise GoogleEmailNotVerifiedError
+    with transaction.atomic():
+        user = user_with_google_sub(account)
+    if not user.is_active:
+        raise GoogleAccountRefusedError(f"User {user.pk} is deactivated.")
+    return user
+
+
+def user_with_google_sub(account: google.GoogleAccount) -> User:
+    try:
+        return User.objects.get(google_sub=account.sub)
+    except User.DoesNotExist:
+        return link_or_create_google_user(account)
+
+
+def link_or_create_google_user(account: google.GoogleAccount) -> User:
+    try:
+        member = User.objects.get(email=normalized_email(account.email))
+    except User.DoesNotExist:
+        return create_google_user(account)
+    return link_google_account(member, account)
+
+
+def create_google_user(account: google.GoogleAccount) -> User:
+    return User.objects.create_user(
+        email=account.email,
+        full_name=full_name_from(account),
+        default_avatar=DefaultAvatar.AVATAR_0,
+        email_verified_at=timezone.now(),
+        google_sub=account.sub,
+    )
+
+
+def full_name_from(account: google.GoogleAccount) -> str:
+    email_name, _, _ = account.email.partition("@")
+    return (account.name.strip() or email_name)[:FULL_NAME_MAX_LENGTH]
+
+
+def link_google_account(member: User, account: google.GoogleAccount) -> User:
+    if member.google_sub:
+        raise GoogleAccountRefusedError(f"User {member.pk} is linked to another Google account.")
+    if is_deactivated(member):
+        raise GoogleAccountRefusedError(f"User {member.pk} is deactivated.")
+    if is_unfinished_sign_up(member):
+        finish_sign_up_with_google(member)
+    member.google_sub = account.sub
+    member.save(update_fields=["google_sub"])
+    return member
+
+
+def is_deactivated(member: User) -> bool:
+    return not member.is_active and member.email_verified_at is not None
+
+
+def is_unfinished_sign_up(member: User) -> bool:
+    return not member.is_active and member.email_verified_at is None
+
+
+def finish_sign_up_with_google(member: User) -> None:
+    member.set_unusable_password()
+    member.save(update_fields=["password"])
+    activate(member)
 
 
 def log_out(request: HttpRequest) -> None:

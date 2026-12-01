@@ -54,7 +54,7 @@ The project follows `docs/CLEAN_CODE.md`: no comments and no docstrings in code 
 ### Tooling
 
 - Tests may use `assert` and fixed test passwords (`S101`, `S105`, `S106` are ignored in tests).
-- `channels`, `daphne`, `environ` and `storages` ship no type hints, so mypy doesn't require them. Because `channels` is untyped, consumers may subclass its untyped classes.
+- `authlib`, `channels`, `daphne`, `environ` and `storages` ship no type hints, so mypy doesn't require them. Because `channels` is untyped, consumers may subclass its untyped classes.
 - factory_boy's declaration classes have untyped constructors, so factories may call them.
 - Django and DRF always pass `request` to views and the value to `validate_<field>` positionally; those signatures are fixed by the framework, so views (`views.py` or a `views/` package) may leave `request` unused and serializers may take a positional boolean.
 - drf-spectacular's extension base classes have an untyped `__init_subclass__`, so `apps.core.schema_extensions` may call it. The module is loaded in `CoreConfig.ready()`, as drf-spectacular's docs recommend, because extensions register themselves when their class is created.

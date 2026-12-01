@@ -1,5 +1,6 @@
 from django.urls import path
 
+from .views.google_login import GoogleCallbackView, GoogleLoginView
 from .views.login import CsrfView, GuestLoginView, LoginView, LogoutView
 from .views.me import MeView
 from .views.sign_up import SignUpCheckView, SignUpView, VerifyEmailView
@@ -11,6 +12,8 @@ urlpatterns = [
     path("auth/csrf/", CsrfView.as_view(), name="csrf"),
     path("auth/login/", LoginView.as_view(), name="login"),
     path("auth/guest-login/", GuestLoginView.as_view(), name="guest-login"),
+    path("auth/google/", GoogleLoginView.as_view(), name="google-login"),
+    path("auth/google/callback/", GoogleCallbackView.as_view(), name="google-callback"),
     path("auth/logout/", LogoutView.as_view(), name="logout"),
     path("auth/sign-up/", SignUpView.as_view(), name="sign-up"),
     path("auth/sign-up/check/", SignUpCheckView.as_view(), name="sign-up-check"),
