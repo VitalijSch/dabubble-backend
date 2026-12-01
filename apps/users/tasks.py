@@ -1,11 +1,12 @@
 from datetime import timedelta
-from urllib.parse import urlencode
 
 from django.conf import settings
 from django.core.mail import send_mail
 from django.tasks import task
 from django.template.loader import render_to_string
 from django.utils import timezone
+
+from apps.core.frontend import frontend_link
 
 from .models import User
 from .tokens import email_verification_token, uid_of
@@ -28,8 +29,8 @@ def send_verification_email(user_id: int) -> None:
 
 
 def verification_link(user: User) -> str:
-    query = urlencode({"uid": uid_of(user), "token": email_verification_token.make_token(user)})
-    return f"{settings.FRONTEND_URL.rstrip('/')}{FRONTEND_VERIFY_EMAIL_PATH}?{query}"
+    query = {"uid": uid_of(user), "token": email_verification_token.make_token(user)}
+    return frontend_link(FRONTEND_VERIFY_EMAIL_PATH, query)
 
 
 def link_valid_days() -> int:

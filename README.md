@@ -37,7 +37,8 @@ Useful URLs locally:
 
 | Variables | What they are for |
 |---|---|
-| `FRONTEND_URL` | Base URL of the Next.js frontend, used for links in emails. Required in production. |
+| `FRONTEND_URL` | Base URL of the Next.js frontend, used for links in emails and for the redirect after Google login. Required in production. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | OAuth client for "Log in with Google" (see [Google login setup](#google-login-setup)). Required in production; locally only needed to try Google login. |
 | `DJANGO_CORS_ALLOWED_ORIGINS`, `DJANGO_CSRF_TRUSTED_ORIGINS`, `DJANGO_WEBSOCKET_ALLOWED_ORIGINS` | Frontend origins for CORS, CSRF and WebSocket origin checks. |
 | `DJANGO_CSRF_COOKIE_DOMAIN` | Empty locally. In production, the shared parent domain (for example `.example.com`) when frontend and API run on different subdomains, so the frontend can read the `csrftoken` cookie. |
 | `PRIVACY_POLICY_VERSION` | The privacy policy version the frontend shows, stored with each sign-up. Bump it on every policy change. |
@@ -76,7 +77,7 @@ config/
   asgi.py           HTTP + WebSocket entry point (production)
 apps/
   core/             TimeStampedModel, health check, example WebSocket consumer
-  users/            custom User model, sign-up, email verification, login/logout, guest login, /api/v1/me/
+  users/            custom User model, sign-up, email verification, login/logout, guest login, Google login, /api/v1/me/
 templates/          project templates (email/ for email bodies)
 static/             project static files
 ```
@@ -86,11 +87,28 @@ static/             project static files
 - **Auth:** session cookies (see [ADR 0002](docs/adr/0002-login-with-session-cookies.md)). The frontend sends requests with `credentials: "include"`, and for unsafe methods it sends the `X-CSRFToken` header from the `csrftoken` cookie. Allowed frontend origins are set in `DJANGO_CORS_ALLOWED_ORIGINS`, `DJANGO_CSRF_TRUSTED_ORIGINS` and `DJANGO_WEBSOCKET_ALLOWED_ORIGINS`.
 - **Login flow:** `GET /api/v1/auth/csrf/` once (sets the `csrftoken` cookie), then `POST /api/v1/auth/login/` with `{email, password}`; it answers with the user and sets the `sessionid` cookie. Logging in changes the CSRF token, so read the cookie on every request. `POST /api/v1/auth/logout/` ends the session.
 - **Guest login:** `POST /api/v1/auth/guest-login/` (no body, same CSRF rules) creates a temporary guest account named "Gast" (`is_guest: true`) and logs it in. Guest accounts and their sessions end after 24 hours (see [ADR 0003](docs/adr/0003-guest-login.md)).
+- **Google login:** the "Anmelden mit Google" button is a plain link to `GET /api/v1/auth/google/` on the API (not a `fetch`). The backend talks to Google and finally redirects the browser to `{FRONTEND_URL}/login/google?result=success` with the session cookie set, or to `{FRONTEND_URL}/login/google?error=<reason>` with `cancelled`, `emailNotVerified`, `tooManyRequests` or `failed`. Google's tokens never reach the browser (see [ADR 0004](docs/adr/0004-google-login.md)).
 - **API contract:** [`openapi.yaml`](openapi.yaml) describes every endpoint: request fields, responses and error bodies. It's generated from the code with `make schema` and committed, so every API change shows up in the pull request diff. A test fails when it's out of date.
 - **Browse it:** http://localhost:8000/api/docs/ (Swagger UI, local only) lists every endpoint and lets you try it.
 - **TypeScript types:** the frontend generates its types from `openapi.yaml` (see the frontend README); never write API types by hand.
 - **Errors:** `400` returns messages per field, `{"email": ["…"], "non_field_errors": ["…"]}`, or `{"detail": "…"}` when the request was well-formed but refused (for example a wrong password). Other errors (`403` not logged in or CSRF check failed, `429` too many requests) return `{"detail": "…"}`. All messages are German and ready to show.
 - **WebSockets:** connect to `/ws/...`. The session cookie authenticates the user. In production, serve frontend and API under the same site (for example `app.example.com` and `api.example.com`) so the cookie is sent.
+
+## Google login setup
+
+1. In the [Google Cloud Console](https://console.cloud.google.com/), open **APIs & Services → OAuth consent screen** and configure it (scopes `openid`, `email`, `profile`).
+2. Under **APIs & Services → Credentials**, create an **OAuth client ID** of type **Web application**.
+3. Add these **Authorized redirect URIs**, exactly, with the trailing slash:
+
+   | Environment | Redirect URI |
+   |---|---|
+   | Local | `http://localhost:8000/api/v1/auth/google/callback/` |
+   | Production | `https://<api-domain>/api/v1/auth/google/callback/` (the host the API is served on, for example `https://api.example.com/api/v1/auth/google/callback/`) |
+
+   No "Authorized JavaScript origins" are needed: the browser never talks to Google's API.
+4. Put the client ID and secret into `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (`.env` locally, the server's environment in production).
+
+The backend builds the redirect URI from the request, so in production the reverse proxy must pass the original `Host` and `X-Forwarded-Proto: https`, or Google rejects the login with `redirect_uri_mismatch`.
 
 ## Deployment (company VM)
 
@@ -103,7 +121,7 @@ The `Dockerfile` builds one image used for two processes:
 
 Also needed: PostgreSQL 15 or newer, Redis (Channels layer and rate-limit cache), and a reverse proxy (nginx or Caddy) that terminates TLS, forwards `X-Forwarded-Proto` and passes WebSocket upgrades for `/ws/`. The proxy must **overwrite** `X-Forwarded-For` with the client address (nginx: `proxy_set_header X-Forwarded-For $remote_addr;`), otherwise clients can fake their address and escape the rate limits.
 
-1. Set the environment variables from `.env.example` on the server. Production requires `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `DATABASE_URL`, `REDIS_URL`, `DJANGO_EMAIL_HOST` (plus credentials), the `SUPABASE_*` storage variables and the frontend origins. `SENTRY_DSN` is optional.
+1. Set the environment variables from `.env.example` on the server. Production requires `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `DATABASE_URL`, `REDIS_URL`, `DJANGO_EMAIL_HOST` (plus credentials), `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, the `SUPABASE_*` storage variables and the frontend origins. `SENTRY_DSN` is optional.
 2. Run migrations as a **separate release step** before starting the new version, never on every container start:
    `docker run --rm --env-file .env dabubble-backend python manage.py migrate`
 3. Verify the configuration: `docker run --rm --env-file .env dabubble-backend python manage.py check --deploy`

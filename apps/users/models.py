@@ -14,6 +14,7 @@ from django.utils.translation import gettext_lazy
 AVATAR_EXTENSIONS = ["jpg", "jpeg", "png", "webp"]
 FULL_NAME_MAX_LENGTH = 150
 EMAIL_MAX_LENGTH = 254
+GOOGLE_SUB_MAX_LENGTH = 255
 ONE_AVATAR_REQUIRED = "Upload an avatar or choose a default one, not both."
 GUEST_NAME = "Gast"
 GUEST_EMAIL_DOMAIN = "guest.invalid"
@@ -123,6 +124,12 @@ class User(AbstractBaseUser, PermissionsMixin):
         default=False,
         help_text="Temporary account from the guest login, deleted after GUEST_ACCOUNT_LIFETIME.",
     )
+    google_sub = models.CharField(
+        "Google account ID",
+        max_length=GOOGLE_SUB_MAX_LENGTH,
+        blank=True,
+        help_text='Google\'s stable ID ("sub") of the linked Google account, empty if none.',
+    )
 
     EMAIL_FIELD = "email"
     USERNAME_FIELD = "email"
@@ -139,6 +146,11 @@ class User(AbstractBaseUser, PermissionsMixin):
                 | (~models.Q(avatar="") & models.Q(default_avatar="")),
                 name="users_user_exactly_one_avatar",
                 violation_error_message=ONE_AVATAR_REQUIRED,
+            ),
+            models.UniqueConstraint(
+                fields=["google_sub"],
+                condition=~models.Q(google_sub=""),
+                name="users_user_unique_google_sub",
             ),
         ]
 

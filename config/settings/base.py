@@ -107,6 +107,9 @@ AVATAR_MAX_UPLOAD_SIZE = 2 * BYTES_PER_MEGABYTE
 
 GUEST_ACCOUNT_LIFETIME = timedelta(hours=24)
 
+GOOGLE_CLIENT_ID = env("GOOGLE_CLIENT_ID", default="")
+GOOGLE_CLIENT_SECRET = env("GOOGLE_CLIENT_SECRET", default="")
+
 PRIVACY_POLICY_VERSION = env("PRIVACY_POLICY_VERSION", default="2026-11-27")
 
 ADMIN_URL = env("DJANGO_ADMIN_URL", default="admin/")
@@ -160,6 +163,7 @@ REST_FRAMEWORK = {
         "login": "30/hour",
         "login_email": "10/hour",
         "guest_login": "20/hour",
+        "google_login": "60/hour",
     },
     "NUM_PROXIES": 0,
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
