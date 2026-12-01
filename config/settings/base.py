@@ -106,6 +106,11 @@ BYTES_PER_MEGABYTE = 1024 * 1024
 AVATAR_MAX_UPLOAD_SIZE = 2 * BYTES_PER_MEGABYTE
 
 GUEST_ACCOUNT_LIFETIME = timedelta(hours=24)
+EMAIL_VERIFICATION_LINK_LIFETIME = timedelta(days=3)
+PASSWORD_RESET_LINK_LIFETIME = timedelta(hours=1)
+PASSWORD_RESET_TIMEOUT = int(
+    max(EMAIL_VERIFICATION_LINK_LIFETIME, PASSWORD_RESET_LINK_LIFETIME).total_seconds()
+)
 
 GOOGLE_CLIENT_ID = env("GOOGLE_CLIENT_ID", default="")
 GOOGLE_CLIENT_SECRET = env("GOOGLE_CLIENT_SECRET", default="")
@@ -164,6 +169,9 @@ REST_FRAMEWORK = {
         "login_email": "10/hour",
         "guest_login": "20/hour",
         "google_login": "60/hour",
+        "password_reset": "10/hour",
+        "password_reset_email": "3/hour",
+        "password_reset_link": "30/hour",
     },
     "NUM_PROXIES": 0,
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",

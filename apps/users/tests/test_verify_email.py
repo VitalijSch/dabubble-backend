@@ -57,10 +57,21 @@ def test_verification_link_stops_working_after_deactivation(link_query: dict[str
     assert not is_ada_active()
 
 
+def test_verification_link_still_works_at_the_end_of_its_lifetime(
+    link_query: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    last_moment = email_verification_token._now() + settings.EMAIL_VERIFICATION_LINK_LIFETIME
+    monkeypatch.setattr(email_verification_token, "_now", lambda: last_moment)
+
+    response = verify_email(link_query)
+
+    assert response.status_code == HTTPStatus.NO_CONTENT
+
+
 def test_expired_verification_link_is_rejected(
     link_query: dict[str, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    link_lifetime = timedelta(seconds=settings.PASSWORD_RESET_TIMEOUT)
+    link_lifetime = settings.EMAIL_VERIFICATION_LINK_LIFETIME
     just_after_expiry = email_verification_token._now() + link_lifetime + timedelta(seconds=1)
     monkeypatch.setattr(email_verification_token, "_now", lambda: just_after_expiry)
 

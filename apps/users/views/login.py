@@ -12,8 +12,8 @@ from rest_framework.views import APIView
 
 from apps.core.csrf import HasValidCsrfToken
 from apps.core.openapi import CSRF_CHECK_FAILED, RATE_LIMITED, validation_or_detail_error_response
-from apps.users import services
 from apps.users.serializers import LoginSerializer, UserSerializer
+from apps.users.services import logins
 from apps.users.throttling import LoginEmailRateThrottle
 
 from .public import PublicView
@@ -68,7 +68,7 @@ class LoginView(PublicView):
     def post(self, request: Request) -> Response:
         serializer = LoginSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        return log_in_or_explain(request, services.Credentials(**serializer.validated_data))
+        return log_in_or_explain(request, logins.Credentials(**serializer.validated_data))
 
 
 class GuestLoginView(PublicView):
@@ -96,7 +96,7 @@ class GuestLoginView(PublicView):
         },
     )
     def post(self, request: Request) -> Response:
-        guest = services.log_in_as_guest(request)
+        guest = logins.log_in_as_guest(request)
         return Response(UserSerializer(guest, context={"request": request}).data)
 
 
@@ -112,16 +112,16 @@ class LogoutView(APIView):
         },
     )
     def post(self, request: Request) -> Response:
-        services.log_out(request)
+        logins.log_out(request)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-def log_in_or_explain(request: Request, credentials: services.Credentials) -> Response:
+def log_in_or_explain(request: Request, credentials: logins.Credentials) -> Response:
     try:
-        user = services.log_in(request, credentials)
-    except services.WrongCredentialsError:
+        user = logins.log_in(request, credentials)
+    except logins.WrongCredentialsError:
         return refused(WRONG_CREDENTIALS)
-    except services.EmailNotVerifiedError:
+    except logins.EmailNotVerifiedError:
         return refused(EMAIL_NOT_VERIFIED)
     return Response(UserSerializer(user, context={"request": request}).data)
 

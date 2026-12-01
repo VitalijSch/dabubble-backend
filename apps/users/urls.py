@@ -3,6 +3,11 @@ from django.urls import path
 from .views.google_login import GoogleCallbackView, GoogleLoginView
 from .views.login import CsrfView, GuestLoginView, LoginView, LogoutView
 from .views.me import MeView
+from .views.password_reset import (
+    PasswordResetCheckView,
+    PasswordResetConfirmView,
+    PasswordResetRequestView,
+)
 from .views.sign_up import SignUpCheckView, SignUpView, VerifyEmailView
 
 app_name = "users"
@@ -18,4 +23,15 @@ urlpatterns = [
     path("auth/sign-up/", SignUpView.as_view(), name="sign-up"),
     path("auth/sign-up/check/", SignUpCheckView.as_view(), name="sign-up-check"),
     path("auth/verify-email/", VerifyEmailView.as_view(), name="verify-email"),
+    path("auth/password-reset/", PasswordResetRequestView.as_view(), name="password-reset"),
+    path(
+        "auth/password-reset/check/",
+        PasswordResetCheckView.as_view(),
+        name="password-reset-check",
+    ),
+    path(
+        "auth/password-reset/confirm/",
+        PasswordResetConfirmView.as_view(),
+        name="password-reset-confirm",
+    ),
 ]

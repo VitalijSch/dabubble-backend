@@ -1,13 +1,13 @@
 import pytest
 
-from apps.users.services import (
+from apps.users.services.accounts import (
     EmailAlreadyTakenError,
     PrivacyPolicyNotAcceptedError,
     SignUp,
     create_account,
     verify_email,
 )
-from apps.users.tokens import InvalidVerificationLinkError
+from apps.users.tokens import UnusableLinkError
 
 from .factories import UserFactory
 from .sign_up import STRONG_PASSWORD
@@ -38,5 +38,5 @@ def test_creating_an_account_with_a_taken_email_says_the_email_is_taken() -> Non
 
 
 def test_verifying_with_a_broken_uid_says_the_link_is_invalid() -> None:
-    with pytest.raises(InvalidVerificationLinkError):
+    with pytest.raises(UnusableLinkError):
         verify_email(uid="not-base64!", token="wrong-token")

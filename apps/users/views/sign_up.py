@@ -8,7 +8,6 @@ from apps.core.openapi import (
     validation_error_response,
     validation_or_detail_error_response,
 )
-from apps.users import services
 from apps.users.models import User
 from apps.users.serializers import (
     EMAIL_TAKEN,
@@ -17,7 +16,8 @@ from apps.users.serializers import (
     UserSerializer,
     VerifyEmailSerializer,
 )
-from apps.users.tokens import InvalidVerificationLinkError
+from apps.users.services import accounts
+from apps.users.tokens import UnusableLinkError
 
 from .public import PublicView
 
@@ -42,7 +42,7 @@ class SignUpView(PublicView):
     def post(self, request: Request) -> Response:
         serializer = SignUpSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        user = create_account_or_explain(services.SignUp(**serializer.validated_data))
+        user = create_account_or_explain(accounts.SignUp(**serializer.validated_data))
         return Response(
             UserSerializer(user, context={"request": request}).data,
             status=status.HTTP_201_CREATED,
@@ -96,16 +96,16 @@ class VerifyEmailView(PublicView):
         return verify_or_explain(**serializer.validated_data)
 
 
-def create_account_or_explain(sign_up: services.SignUp) -> User:
+def create_account_or_explain(sign_up: accounts.SignUp) -> User:
     try:
-        return services.create_account(sign_up)
-    except services.EmailAlreadyTakenError as error:
+        return accounts.create_account(sign_up)
+    except accounts.EmailAlreadyTakenError as error:
         raise serializers.ValidationError({"email": [EMAIL_TAKEN]}) from error
 
 
 def verify_or_explain(*, uid: str, token: str) -> Response:
     try:
-        services.verify_email(uid=uid, token=token)
-    except InvalidVerificationLinkError:
+        accounts.verify_email(uid=uid, token=token)
+    except UnusableLinkError:
         return Response({"detail": LINK_UNUSABLE}, status=status.HTTP_400_BAD_REQUEST)
     return Response(status=status.HTTP_204_NO_CONTENT)
