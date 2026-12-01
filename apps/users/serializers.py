@@ -108,13 +108,31 @@ class SignUpSerializer(SignUpDetailsSerializer):
         return attrs
 
 
-class VerifyEmailSerializer(serializers.Serializer[dict[str, str]]):
+class EmailLinkSerializer(serializers.Serializer[dict[str, str]]):
     uid = serializers.CharField(max_length=64)
     token = serializers.CharField(max_length=128)
+
+
+class VerifyEmailSerializer(EmailLinkSerializer):
+    pass
 
 
 class LoginSerializer(serializers.Serializer[dict[str, str]]):
     email = serializers.EmailField(max_length=EMAIL_MAX_LENGTH)
     password = serializers.CharField(
+        write_only=True, trim_whitespace=False, style={"input_type": "password"}
+    )
+
+
+class PasswordResetRequestSerializer(serializers.Serializer[dict[str, str]]):
+    email = serializers.EmailField(max_length=EMAIL_MAX_LENGTH)
+
+
+class PasswordResetLinkSerializer(EmailLinkSerializer):
+    pass
+
+
+class PasswordResetSerializer(PasswordResetLinkSerializer):
+    new_password = serializers.CharField(
         write_only=True, trim_whitespace=False, style={"input_type": "password"}
     )

@@ -9,7 +9,8 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from apps.core.frontend import frontend_link
-from apps.users import google, services
+from apps.users import google
+from apps.users.services import google_accounts
 
 from .public import PublicView
 
@@ -84,12 +85,12 @@ class GoogleCallbackView(GoogleRedirectView):
 
 def log_in_with_google_or_explain(request: Request) -> Response:
     try:
-        services.log_in_with_google(request)
+        google_accounts.log_in_with_google(request)
     except google.GoogleLoginCancelledError:
         return back_to_frontend_with(GoogleLoginError.CANCELLED)
-    except services.GoogleEmailNotVerifiedError:
+    except google_accounts.GoogleEmailNotVerifiedError:
         return back_to_frontend_with(GoogleLoginError.EMAIL_NOT_VERIFIED)
-    except (google.GoogleLoginFailedError, services.GoogleAccountRefusedError) as error:
+    except (google.GoogleLoginFailedError, google_accounts.GoogleAccountRefusedError) as error:
         logger.warning("Google login failed: %s", error)
         return back_to_frontend_with(GoogleLoginError.FAILED)
     return redirect_to(frontend_link(FRONTEND_GOOGLE_LOGIN_PATH, {"result": "success"}))

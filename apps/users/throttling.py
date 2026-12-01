@@ -8,14 +8,20 @@ from .models import normalized_email
 EMAIL_HASH_SALT = "apps.users.throttling.LoginEmailRateThrottle"
 
 
-class LoginEmailRateThrottle(SimpleRateThrottle):
-    scope = "login_email"
-
+class EmailRateThrottle(SimpleRateThrottle):
     def get_cache_key(self, request: Request, _view: APIView) -> str | None:
         email = email_sent_in(request)
         if not email:
             return None
         return self.cache_format % {"scope": self.scope, "ident": hashed(email)}
+
+
+class LoginEmailRateThrottle(EmailRateThrottle):
+    scope = "login_email"
+
+
+class PasswordResetEmailRateThrottle(EmailRateThrottle):
+    scope = "password_reset_email"
 
 
 def email_sent_in(request: Request) -> str:

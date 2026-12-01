@@ -1,40 +1,28 @@
-from datetime import timedelta
-
 from django.conf import settings
-from django.core.mail import send_mail
 from django.tasks import task
-from django.template.loader import render_to_string
 from django.utils import timezone
 
-from apps.core.frontend import frontend_link
-
-from .models import User
-from .tokens import email_verification_token, uid_of
-
-FRONTEND_VERIFY_EMAIL_PATH = "/verify-email"
+from . import emails
+from .models import User, normalized_email
 
 
 @task()
 def send_verification_email(user_id: int) -> None:
     user = User.objects.get(pk=user_id)
-    send_mail(
-        subject="Bestätige deine E-Mail-Adresse für DABubble",
-        message=render_to_string(
-            "email/verify_email.txt",
-            {"user": user, "verify_url": verification_link(user), "valid_days": link_valid_days()},
-        ),
-        from_email=settings.DEFAULT_FROM_EMAIL,
-        recipient_list=[user.email],
-    )
+    emails.send(emails.verification_email(user), user)
 
 
-def verification_link(user: User) -> str:
-    query = {"uid": uid_of(user), "token": email_verification_token.make_token(user)}
-    return frontend_link(FRONTEND_VERIFY_EMAIL_PATH, query)
+@task()
+def answer_password_reset_request(email: str) -> None:
+    for user in User.objects.filter(email=normalized_email(email)):
+        for reply in emails.replies_to_password_reset_request(user):
+            emails.send(reply, user)
 
 
-def link_valid_days() -> int:
-    return timedelta(seconds=settings.PASSWORD_RESET_TIMEOUT).days
+@task()
+def send_password_changed_email(user_id: int) -> None:
+    user = User.objects.get(pk=user_id)
+    emails.send(emails.password_changed_email(), user)
 
 
 @task()
