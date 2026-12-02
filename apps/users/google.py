@@ -40,6 +40,7 @@ class GoogleAccount:
     email: str
     is_email_verified: bool
     name: str
+    picture_url: str
 
 
 class GoogleClaimsSerializer(serializers.Serializer[dict[str, object]]):
@@ -47,6 +48,7 @@ class GoogleClaimsSerializer(serializers.Serializer[dict[str, object]]):
     email = serializers.EmailField(max_length=EMAIL_MAX_LENGTH)
     email_verified = serializers.BooleanField()
     name = serializers.CharField(required=False, allow_blank=True, default="")
+    picture = serializers.CharField(required=False, allow_blank=True, default="")
 
 
 google = OAuth().register(
@@ -102,4 +104,5 @@ def account_from_claims(claims: object) -> GoogleAccount:
         email=checked.validated_data["email"],
         is_email_verified=checked.validated_data["email_verified"],
         name=checked.validated_data["name"],
+        picture_url=checked.validated_data["picture"],
     )

@@ -1,13 +1,18 @@
+import logging
+
 from django.contrib import auth
 from django.db import transaction
 from django.http import HttpRequest
 from django.utils import timezone
 
-from apps.users import google
+from apps.users import google, google_pictures
 from apps.users.models import FULL_NAME_MAX_LENGTH, DefaultAvatar, User, normalized_email
 from apps.users.selectors import is_deactivated, is_unfinished_sign_up
 
 from .accounts import activate
+
+DEFAULT_GOOGLE_AVATAR: dict[str, object] = {"default_avatar": DefaultAvatar.AVATAR_0}
+logger = logging.getLogger(__name__)
 
 
 class GoogleEmailNotVerifiedError(Exception):
@@ -52,11 +57,26 @@ def link_or_create_google_user(account: google.GoogleAccount) -> User:
 def create_google_user(account: google.GoogleAccount) -> User:
     return User.objects.create_user(
         email=account.email,
+        password=None,
         full_name=full_name_from(account),
-        default_avatar=DefaultAvatar.AVATAR_0,
         email_verified_at=timezone.now(),
         google_sub=account.sub,
+        **avatar_from(account),
     )
+
+
+def avatar_from(account: google.GoogleAccount) -> dict[str, object]:
+    if not account.picture_url:
+        return DEFAULT_GOOGLE_AVATAR
+    return google_picture_or_default_avatar(account.picture_url)
+
+
+def google_picture_or_default_avatar(picture_url: str) -> dict[str, object]:
+    try:
+        return {"avatar": google_pictures.checked_picture(picture_url)}
+    except google_pictures.GooglePictureUnusableError as error:
+        logger.warning("A new Google user starts with the default avatar: %s", error)
+        return DEFAULT_GOOGLE_AVATAR
 
 
 def full_name_from(account: google.GoogleAccount) -> str:

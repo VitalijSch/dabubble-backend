@@ -5,7 +5,7 @@ from pytest_django.fixtures import Settings
 from rest_framework.throttling import ScopedRateThrottle
 
 from apps.users import google as google_client
-from apps.users.models import FULL_NAME_MAX_LENGTH, DefaultAvatar, User
+from apps.users.models import FULL_NAME_MAX_LENGTH, User
 
 from .factories import UserFactory
 from .fake_google import ADA_GOOGLE_NAME, ADA_GOOGLE_SUB, FakeGoogle, query_of
@@ -60,8 +60,6 @@ def test_new_google_user_gets_an_active_verified_account_without_password(
     assert user.is_active
     assert user.email_verified_at is not None
     assert not user.has_usable_password()
-    assert user.default_avatar == DefaultAvatar.AVATAR_0
-    assert not user.avatar
     assert current_user(browser).json()["id"] == user.pk
 
 

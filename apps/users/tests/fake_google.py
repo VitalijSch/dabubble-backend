@@ -16,9 +16,11 @@ from joserfc.jwk import RSAKey
 from apps.users import google
 
 from .log_in import ADA_EMAIL
+from .sign_up import png_bytes
 
 ADA_GOOGLE_SUB = "108374651209384756102"
 ADA_GOOGLE_NAME = "Ada Lovelace"
+ADA_PICTURE_URL = "https://lh3.googleusercontent.com/a/ada-lovelace=s96-c"
 GOOGLE_KEY_ID = "google-key"
 STRANGER_KEY_ID = "stranger-key"
 ID_TOKEN_LIFETIME_SECONDS = 3600
@@ -44,6 +46,23 @@ class Consent:
         )
 
 
+@dataclass
+class Picture:
+    content_type: str
+    body: bytes
+    status: HTTPStatus = HTTPStatus.OK
+    is_too_slow: bool = False
+
+    def answer(self) -> requests.Response:
+        if self.is_too_slow:
+            raise requests.ReadTimeout("Google's picture server did not answer in time.")
+        response = requests.Response()
+        response.status_code = self.status
+        response.headers["Content-Type"] = self.content_type
+        response.raw = io.BytesIO(self.body)
+        return response
+
+
 class FakeGoogle:
     def __init__(self) -> None:
         self.person: dict[str, object] = {
@@ -51,7 +70,11 @@ class FakeGoogle:
             "email": ADA_EMAIL,
             "email_verified": True,
             "name": ADA_GOOGLE_NAME,
+            "picture": ADA_PICTURE_URL,
         }
+        self.picture = Picture(content_type="image/png", body=png_bytes())
+        self.requested_urls: list[str] = []
+        self.picture_timeout: object = None
         self.id_token_changes: dict[str, object] = {}
         self.signing_key = signing_key(GOOGLE_KEY_ID)
         self.is_reachable = True
@@ -69,7 +92,8 @@ class FakeGoogle:
         )
         return {"code": code, "state": request["state"]}
 
-    def answer(self, request: requests.PreparedRequest, **_options: object) -> requests.Response:
+    def answer(self, request: requests.PreparedRequest, **options: object) -> requests.Response:
+        self.requested_urls.append(str(request.url))
         if not self.is_reachable:
             raise requests.ConnectionError(f"Google is unreachable: {request.url}")
         if self.answers_with_server_error:
@@ -78,6 +102,9 @@ class FakeGoogle:
             return self.token_answer(request)
         if request.url == google.JWKS_URL:
             return json_answer(HTTPStatus.OK, {"keys": [public_google_key()]})
+        if request.url == ADA_PICTURE_URL:
+            self.picture_timeout = options.get("timeout")
+            return self.picture.answer()
         return json_answer(HTTPStatus.NOT_FOUND, {})
 
     def token_answer(self, request: requests.PreparedRequest) -> requests.Response:

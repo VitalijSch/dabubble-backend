@@ -1,7 +1,7 @@
 from django.conf import settings
 from django.contrib.auth import password_validation
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.core.files.uploadedfile import UploadedFile
+from django.core.files import File
 from django.core.validators import FileExtensionValidator
 from rest_framework import serializers
 
@@ -16,6 +16,17 @@ from .models import (
 )
 
 EMAIL_TAKEN = "Diese E-Mail-Adresse wird bereits verwendet."
+
+
+def check_avatar_size(avatar: File[bytes]) -> None:
+    max_size: int = settings.AVATAR_MAX_UPLOAD_SIZE
+    if avatar.size is not None and avatar.size > max_size:
+        raise serializers.ValidationError(
+            f"Das Bild ist zu groß (max. {max_size // settings.BYTES_PER_MEGABYTE} MB)."
+        )
+
+
+AVATAR_RULES = (FileExtensionValidator(AVATAR_EXTENSIONS), check_avatar_size)
 
 
 class UserSerializer(serializers.ModelSerializer[User]):
@@ -85,18 +96,8 @@ class SignUpDetailsSerializer(serializers.Serializer[dict[str, object]]):
 class SignUpSerializer(SignUpDetailsSerializer):
     __doc__ = "Sign-up data. Send `avatar` (an image file) or `default_avatar`, not both."
 
-    avatar = serializers.ImageField(
-        required=False, validators=[FileExtensionValidator(AVATAR_EXTENSIONS)]
-    )
+    avatar = serializers.ImageField(required=False, validators=AVATAR_RULES)
     default_avatar = serializers.ChoiceField(choices=DefaultAvatar.choices, required=False)
-
-    def validate_avatar(self, value: UploadedFile[bytes]) -> UploadedFile[bytes]:
-        max_size: int = settings.AVATAR_MAX_UPLOAD_SIZE
-        if value.size is not None and value.size > max_size:
-            raise serializers.ValidationError(
-                f"Das Bild ist zu groß (max. {max_size // settings.BYTES_PER_MEGABYTE} MB)."
-            )
-        return value
 
     def validate(self, attrs: dict[str, object]) -> dict[str, object]:
         if not has_exactly_one_avatar(
@@ -136,3 +137,7 @@ class PasswordResetSerializer(PasswordResetLinkSerializer):
     new_password = serializers.CharField(
         write_only=True, trim_whitespace=False, style={"input_type": "password"}
     )
+
+
+class AvatarSerializer(serializers.Serializer[dict[str, object]]):
+    avatar = serializers.ImageField(validators=AVATAR_RULES)
