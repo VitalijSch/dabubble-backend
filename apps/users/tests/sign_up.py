@@ -32,8 +32,12 @@ def png_file(name: str = "me.png") -> SimpleUploadedFile:
 
 
 def png_bytes() -> bytes:
+    return image_bytes("PNG")
+
+
+def image_bytes(image_format: str) -> bytes:
     buffer = io.BytesIO()
-    Image.new("RGB", (8, 8), "red").save(buffer, format="PNG")
+    Image.new("RGB", (8, 8), "red").save(buffer, format=image_format)
     return buffer.getvalue()
 
 

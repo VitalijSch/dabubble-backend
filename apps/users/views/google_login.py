@@ -74,7 +74,9 @@ class GoogleCallbackView(GoogleRedirectView):
             "\n"
             "A Google account is found by its Google ID. An existing account with the same "
             "email is linked only when Google verified the email; otherwise a new account is "
-            "created. Logging in changes the CSRF token, so read the cookie again."
+            "created. A new account gets Google's profile picture as `avatar`, or "
+            "`default_avatar` `avatar_0` when Google has none or it can't be used. "
+            "Logging in changes the CSRF token, so read the cookie again."
         ),
         request=None,
         responses={302: BACK_TO_THE_FRONTEND},
