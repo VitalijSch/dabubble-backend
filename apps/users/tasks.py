@@ -27,6 +27,18 @@ def send_password_changed_email(user_id: int) -> None:
 
 
 @task()
+def send_email_change_link(user_id: int) -> None:
+    user = User.objects.get(pk=user_id)
+    emails.send_to(user.pending_email, emails.email_change_link_email(user), user)
+
+
+@task()
+def send_email_changed_email(user_id: int, old_email: str) -> None:
+    user = User.objects.get(pk=user_id)
+    emails.send_to(old_email, emails.email_changed_email(), user)
+
+
+@task()
 def delete_expired_guests() -> None:
     oldest_allowed_join = timezone.now() - settings.GUEST_ACCOUNT_LIFETIME
     User.objects.guests_joined_before(oldest_allowed_join).delete()

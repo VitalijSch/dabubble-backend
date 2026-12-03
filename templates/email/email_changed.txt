@@ -1,0 +1,8 @@
+{% autoescape off %}Hallo {{ user.full_name }},
+
+die E-Mail-Adresse deines DABubble-Kontos wurde gerade geändert. Du meldest dich ab jetzt mit der neuen Adresse an, und diese Adresse bekommt keine Nachrichten mehr von uns.
+
+Falls du das nicht warst, kennt jemand dein Passwort. Bitte wende dich sofort an das DABubble-Team.
+
+— Dein DABubble-Team
+{% endautoescape %}

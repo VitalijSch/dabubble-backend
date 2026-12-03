@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from typing import ClassVar
 
 from django.conf import settings
@@ -6,6 +7,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.files import File
 from django.core.validators import FileExtensionValidator
 from rest_framework import serializers
+from rest_framework.fields import empty
 
 from .models import (
     AVATAR_EXTENSIONS,
@@ -18,6 +20,9 @@ from .models import (
 )
 
 EMAIL_TAKEN = "Diese E-Mail-Adresse wird bereits verwendet."
+ONE_AVATAR_AT_A_TIME = (
+    "Lade ein eigenes Profilbild hoch oder wähle einen Standard-Avatar, nicht beides."
+)
 
 
 def check_avatar_size(avatar: File[bytes]) -> None:
@@ -43,6 +48,13 @@ class UserSerializer(serializers.ModelSerializer[User]):
     default_avatar = serializers.ChoiceField(
         choices=DefaultAvatar.choices, allow_blank=True, read_only=True
     )
+    pending_email = serializers.EmailField(
+        read_only=True,
+        help_text=(
+            "New login email that waits for the user to open the link we sent to it. "
+            "Empty when no change is waiting."
+        ),
+    )
     has_password = serializers.BooleanField(
         source="has_usable_password",
         read_only=True,
@@ -63,6 +75,7 @@ class UserSerializer(serializers.ModelSerializer[User]):
             "date_joined",
             "is_guest",
             "has_password",
+            "pending_email",
         )
         read_only_fields = ("id", "avatar", "default_avatar", "date_joined", "is_guest")
         extra_kwargs: ClassVar[dict[str, dict[str, str]]] = {
@@ -169,3 +182,40 @@ class PasswordResetSerializer(PasswordResetLinkSerializer):
     new_password = serializers.CharField(
         write_only=True, trim_whitespace=False, style={"input_type": "password"}
     )
+
+
+class CheckedWhenSentCharField(serializers.CharField):
+    def get_value(self, dictionary: Mapping[str, object]) -> object:
+        sent = super().get_value(dictionary)
+        if sent is empty and self.field_name in dictionary:
+            return ""
+        return sent
+
+
+class ProfileChangeSerializer(serializers.Serializer[dict[str, object]]):
+    __doc__ = (
+        "Profile changes. Send only what changes. Send `avatar` (an image file, as multipart) "
+        "or `default_avatar`, not both. The email changes through `me/email/`."
+    )
+
+    full_name = CheckedWhenSentCharField(max_length=FULL_NAME_MAX_LENGTH, required=False)
+    avatar = serializers.ImageField(required=False, validators=AVATAR_RULES)
+    default_avatar = serializers.ChoiceField(choices=DefaultAvatar.choices, required=False)
+
+    def validate(self, attrs: dict[str, object]) -> dict[str, object]:
+        if attrs.get("avatar") and attrs.get("default_avatar"):
+            raise serializers.ValidationError({"avatar": ONE_AVATAR_AT_A_TIME})
+        return attrs
+
+
+class EmailChangeSerializer(serializers.Serializer[dict[str, str]]):
+    __doc__ = "The new login email and the current password, which proves who asks."
+
+    email = serializers.EmailField(max_length=EMAIL_MAX_LENGTH)
+    password = serializers.CharField(
+        write_only=True, trim_whitespace=False, style={"input_type": "password"}
+    )
+
+
+class EmailChangeConfirmSerializer(EmailLinkSerializer):
+    pass

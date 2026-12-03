@@ -24,7 +24,7 @@ class UserAdmin(BaseUserAdmin[User]):
     search_fields = ("email", "google_email", "full_name")
 
     fieldsets = (
-        (None, {"fields": ("email", "password")}),
+        (None, {"fields": ("email", "pending_email", "password")}),
         (_("Personal info"), {"fields": ("full_name", "avatar", "default_avatar")}),
         (
             _("Permissions"),
@@ -47,6 +47,7 @@ class UserAdmin(BaseUserAdmin[User]):
         ),
     )
     readonly_fields = (
+        "pending_email",
         "is_guest",
         "privacy_policy_accepted_at",
         "privacy_policy_version",

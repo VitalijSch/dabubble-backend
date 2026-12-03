@@ -108,8 +108,11 @@ AVATAR_MAX_UPLOAD_SIZE = 2 * BYTES_PER_MEGABYTE
 GUEST_ACCOUNT_LIFETIME = timedelta(hours=24)
 EMAIL_VERIFICATION_LINK_LIFETIME = timedelta(days=3)
 PASSWORD_RESET_LINK_LIFETIME = timedelta(hours=1)
+EMAIL_CHANGE_LINK_LIFETIME = timedelta(hours=24)
 PASSWORD_RESET_TIMEOUT = int(
-    max(EMAIL_VERIFICATION_LINK_LIFETIME, PASSWORD_RESET_LINK_LIFETIME).total_seconds()
+    max(
+        EMAIL_VERIFICATION_LINK_LIFETIME, PASSWORD_RESET_LINK_LIFETIME, EMAIL_CHANGE_LINK_LIFETIME
+    ).total_seconds()
 )
 
 GOOGLE_CLIENT_ID = env("GOOGLE_CLIENT_ID", default="")
@@ -172,6 +175,8 @@ REST_FRAMEWORK = {
         "password_reset": "10/hour",
         "password_reset_email": "3/hour",
         "password_reset_link": "30/hour",
+        "email_change": "10/hour",
+        "email_change_confirm": "30/hour",
     },
     "NUM_PROXIES": 0,
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",

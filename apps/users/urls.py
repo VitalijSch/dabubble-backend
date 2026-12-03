@@ -1,5 +1,6 @@
 from django.urls import path
 
+from .views.email_change import EmailChangeConfirmView, EmailChangeView
 from .views.google_login import GoogleCallbackView, GoogleLoginView
 from .views.login import CsrfView, GuestLoginView, LoginView, LogoutView
 from .views.me import MeView
@@ -14,6 +15,8 @@ app_name = "users"
 
 urlpatterns = [
     path("me/", MeView.as_view(), name="me"),
+    path("me/email/", EmailChangeView.as_view(), name="email-change"),
+    path("me/email/confirm/", EmailChangeConfirmView.as_view(), name="email-change-confirm"),
     path("auth/csrf/", CsrfView.as_view(), name="csrf"),
     path("auth/login/", LoginView.as_view(), name="login"),
     path("auth/guest-login/", GuestLoginView.as_view(), name="guest-login"),
