@@ -423,6 +423,140 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorDetail'
           description: Not logged in.
+    patch:
+      operationId: me_partial_update
+      description: |-
+        Change the logged-in user's name and avatar. Send only the fields that change.
+
+        Upload an avatar as `multipart/form-data`; everything else may also be JSON. A replaced uploaded avatar is deleted. The email changes through `me/email/`.
+
+        Needs the `X-CSRFToken` header (see `auth/csrf/`).
+      tags:
+      - me
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedProfileChangeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedProfileChangeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedProfileChangeRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: The changed profile.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileChangeValidationError'
+          description: The data is invalid. Messages per field, ready to show under
+            the inputs.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetail'
+          description: 'Not logged in, the CSRF check failed, or the account is a
+            guest or a Google account. Guests and Google accounts can''t edit their
+            profile: Google accounts take name and picture from Google on every login.'
+  /api/v1/me/email/:
+    post:
+      operationId: me_email_create
+      description: |-
+        Ask to change the login email. The current password proves who asks.
+
+        Nothing changes yet: the new address gets a link to `{FRONTEND_URL}/confirm-email-change?uid=…&token=…` (valid for 24 hours, works once), and `pending_email` in `me/` shows the address until the link is used. Asking again replaces the waiting address and makes the older link unusable. Until then the user logs in with the current email.
+
+        Needs the `X-CSRFToken` header (see `auth/csrf/`).
+      tags:
+      - me
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailChangeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/EmailChangeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/EmailChangeRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '202':
+          description: Accepted; the link is on its way to the new email.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailChangeValidationError'
+          description: The data is invalid. Messages per field, ready to show under
+            the inputs.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetail'
+          description: 'Not logged in, the CSRF check failed, or the account is a
+            guest or a Google account. Guests and Google accounts can''t edit their
+            profile: Google accounts take name and picture from Google on every login.'
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetail'
+          description: Too many requests. Try again later.
+  /api/v1/me/email/confirm/:
+    post:
+      operationId: me_email_confirm_create
+      description: |-
+        Change the login email with the `uid` and `token` from the link sent to the new address. Works without a login, so the link can be opened on any device.
+
+        From now on the user logs in with the new email; open sessions stay logged in. The old address gets an email that the email changed.
+      tags:
+      - me
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailChangeConfirmRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/EmailChangeConfirmRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/EmailChangeConfirmRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '204':
+          description: The new email is the login email now.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailChangeConfirmError'
+          description: '`uid`/`token` missing (field errors), or (`detail`) the link
+            is invalid, expired or already used, or another account took the email
+            meanwhile.'
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetail'
+          description: Too many requests. Try again later.
 components:
   schemas:
     BlankEnum:
@@ -446,6 +580,73 @@ components:
         * `avatar_4` - Avatar 4
         * `avatar_5` - Avatar 5
         * `avatar_6` - Avatar 6
+    EmailChangeConfirmError:
+      oneOf:
+      - $ref: '#/components/schemas/EmailChangeConfirmValidationError'
+      - $ref: '#/components/schemas/ErrorDetail'
+    EmailChangeConfirmRequest:
+      type: object
+      properties:
+        uid:
+          type: string
+          minLength: 1
+          maxLength: 64
+        token:
+          type: string
+          minLength: 1
+          maxLength: 128
+      required:
+      - token
+      - uid
+    EmailChangeConfirmValidationError:
+      type: object
+      description: 'Field errors: one or more German messages per invalid field (EmailChangeConfirm).'
+      properties:
+        uid:
+          type: array
+          items:
+            type: string
+        token:
+          type: array
+          items:
+            type: string
+        non_field_errors:
+          type: array
+          items:
+            type: string
+    EmailChangeRequest:
+      type: object
+      description: The new login email and the current password, which proves who
+        asks.
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+          maxLength: 254
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - email
+      - password
+    EmailChangeValidationError:
+      type: object
+      description: 'Field errors: one or more German messages per invalid field (EmailChange).'
+      properties:
+        email:
+          type: array
+          items:
+            type: string
+        password:
+          type: array
+          items:
+            type: string
+        non_field_errors:
+          type: array
+          items:
+            type: string
     ErrorDetail:
       type: object
       description: A single error message, e.g. "not logged in" or "too many requests".
@@ -581,6 +782,42 @@ components:
           items:
             type: string
         new_password:
+          type: array
+          items:
+            type: string
+        non_field_errors:
+          type: array
+          items:
+            type: string
+    PatchedProfileChangeRequest:
+      type: object
+      description: Profile changes. Send only what changes. Send `avatar` (an image
+        file, as multipart) or `default_avatar`, not both. The email changes through
+        `me/email/`.
+      properties:
+        full_name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        avatar:
+          type: string
+          format: binary
+          pattern: (?:jpg|jpeg|png|webp)$
+        default_avatar:
+          $ref: '#/components/schemas/DefaultAvatarEnum'
+    ProfileChangeValidationError:
+      type: object
+      description: 'Field errors: one or more German messages per invalid field (ProfileChange).'
+      properties:
+        full_name:
+          type: array
+          items:
+            type: string
+        avatar:
+          type: array
+          items:
+            type: string
+        default_avatar:
           type: array
           items:
             type: string
@@ -751,6 +988,12 @@ components:
           readOnly: true
           description: '`false` for guests and for Google accounts. Without a password
             they cannot confirm a change of their email or password.'
+        pending_email:
+          type: string
+          format: email
+          readOnly: true
+          description: New login email that waits for the user to open the link we
+            sent to it. Empty when no change is waiting.
       required:
       - avatar
       - date_joined
@@ -760,6 +1003,7 @@ components:
       - has_password
       - id
       - is_guest
+      - pending_email
     VerifyEmailError:
       oneOf:
       - $ref: '#/components/schemas/VerifyEmailValidationError'

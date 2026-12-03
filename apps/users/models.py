@@ -108,6 +108,12 @@ class User(AbstractBaseUser, PermissionsMixin):
         blank=True,
         help_text="Login email of an account with a password, empty for Google accounts.",
     )
+    pending_email = models.EmailField(
+        "pending email address",
+        max_length=EMAIL_MAX_LENGTH,
+        blank=True,
+        help_text="New login email waiting for its confirmation link, empty when none.",
+    )
     full_name = models.CharField("full name", max_length=FULL_NAME_MAX_LENGTH)
     avatar = models.ImageField(
         upload_to=avatar_upload_to,

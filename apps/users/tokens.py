@@ -58,8 +58,19 @@ class PasswordResetLinkTokenGenerator(LinkTokenGenerator):
         return f"{super()._make_hash_value(user, timestamp)}{user.is_active}"
 
 
+class EmailChangeTokenGenerator(LinkTokenGenerator):
+    key_salt = "apps.users.tokens.EmailChangeTokenGenerator"
+
+    def lifetime(self) -> timedelta:
+        return settings.EMAIL_CHANGE_LINK_LIFETIME
+
+    def _make_hash_value(self, user: User, timestamp: int) -> str:
+        return f"{user.pk}{user.email}{user.pending_email}{user.is_active}{timestamp}"
+
+
 email_verification_token = EmailVerificationTokenGenerator()
 password_reset_token = PasswordResetLinkTokenGenerator()
+email_change_token = EmailChangeTokenGenerator()
 
 
 def uid_of(user: User) -> str:

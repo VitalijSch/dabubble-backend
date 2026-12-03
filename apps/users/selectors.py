@@ -12,6 +12,10 @@ def is_unfinished_sign_up(member: User) -> bool:
     return not member.is_active and member.email_verified_at is None
 
 
+def can_edit_profile(member: User) -> bool:
+    return not member.is_guest and not member.google_sub
+
+
 def password_reset_recipients(email: str) -> models.QuerySet[User]:
     email_account = User.objects.filter(email=normalized_email(email))
     if email_account.exists():
