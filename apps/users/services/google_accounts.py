@@ -1,18 +1,15 @@
-import logging
-
 from django.contrib import auth
 from django.db import transaction
 from django.http import HttpRequest
 from django.utils import timezone
 
-from apps.users import google, google_pictures
+from apps.users import google
 from apps.users.models import FULL_NAME_MAX_LENGTH, DefaultAvatar, User, normalized_email
 from apps.users.selectors import is_deactivated, is_unfinished_sign_up
 
 from .accounts import activate
 
-DEFAULT_GOOGLE_AVATAR: dict[str, object] = {"default_avatar": DefaultAvatar.AVATAR_0}
-logger = logging.getLogger(__name__)
+GOOGLE_PROFILE_FIELDS = ["full_name", "google_picture_url", "default_avatar", "avatar"]
 
 
 class GoogleEmailNotVerifiedError(Exception):
@@ -24,7 +21,9 @@ class GoogleAccountRefusedError(Exception):
 
 
 def log_in_with_google(request: HttpRequest) -> User:
-    user = find_or_create_google_user(google.account_from_callback(request))
+    account = google.account_from_callback(request)
+    user = find_or_create_google_user(account)
+    take_profile_from_google(user, account)
     auth.login(request, user)
     return user
 
@@ -37,6 +36,35 @@ def find_or_create_google_user(account: google.GoogleAccount) -> User:
     if not user.is_active:
         raise GoogleAccountRefusedError(f"User {user.pk} is deactivated.")
     return user
+
+
+def take_profile_from_google(user: User, account: google.GoogleAccount) -> None:
+    stored_avatar = user.avatar.name
+    for field, google_value in google_profile_of(account).items():
+        setattr(user, field, google_value)
+    user.save(update_fields=GOOGLE_PROFILE_FIELDS)
+    if stored_avatar:
+        user.avatar.storage.delete(stored_avatar)
+
+
+def google_profile_of(account: google.GoogleAccount) -> dict[str, object]:
+    return {
+        "full_name": full_name_from(account),
+        "google_picture_url": account.picture_url,
+        "default_avatar": default_avatar_next_to(account.picture_url),
+        "avatar": "",
+    }
+
+
+def full_name_from(account: google.GoogleAccount) -> str:
+    email_name, _, _ = account.email.partition("@")
+    return (account.name.strip() or email_name)[:FULL_NAME_MAX_LENGTH]
+
+
+def default_avatar_next_to(picture_url: str) -> str:
+    if picture_url:
+        return ""
+    return DefaultAvatar.AVATAR_0
 
 
 def user_with_google_sub(account: google.GoogleAccount) -> User:
@@ -58,30 +86,10 @@ def create_google_user(account: google.GoogleAccount) -> User:
     return User.objects.create_user(
         email=account.email,
         password=None,
-        full_name=full_name_from(account),
         email_verified_at=timezone.now(),
         google_sub=account.sub,
-        **avatar_from(account),
+        **google_profile_of(account),
     )
-
-
-def avatar_from(account: google.GoogleAccount) -> dict[str, object]:
-    if not account.picture_url:
-        return DEFAULT_GOOGLE_AVATAR
-    return google_picture_or_default_avatar(account.picture_url)
-
-
-def google_picture_or_default_avatar(picture_url: str) -> dict[str, object]:
-    try:
-        return {"avatar": google_pictures.checked_picture(picture_url)}
-    except google_pictures.GooglePictureUnusableError as error:
-        logger.warning("A new Google user starts with the default avatar: %s", error)
-        return DEFAULT_GOOGLE_AVATAR
-
-
-def full_name_from(account: google.GoogleAccount) -> str:
-    email_name, _, _ = account.email.partition("@")
-    return (account.name.strip() or email_name)[:FULL_NAME_MAX_LENGTH]
 
 
 def link_google_account(member: User, account: google.GoogleAccount) -> User:
