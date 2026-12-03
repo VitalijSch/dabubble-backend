@@ -32,6 +32,14 @@ AVATAR_RULES = (FileExtensionValidator(AVATAR_EXTENSIONS), check_avatar_size)
 
 
 class UserSerializer(serializers.ModelSerializer[User]):
+    email = serializers.EmailField(
+        source="contact_email",
+        read_only=True,
+        help_text=(
+            "The login email of an account with a password, or the Google email of a Google "
+            "account. An email account and a Google account can have the same email."
+        ),
+    )
     default_avatar = serializers.ChoiceField(
         choices=DefaultAvatar.choices, allow_blank=True, read_only=True
     )
@@ -39,7 +47,7 @@ class UserSerializer(serializers.ModelSerializer[User]):
         source="has_usable_password",
         read_only=True,
         help_text=(
-            "`false` for guests and for accounts that only sign in with Google. Without a "
+            "`false` for guests and for Google accounts. Without a "
             "password they cannot confirm a change of their email or password."
         ),
     )
@@ -56,7 +64,7 @@ class UserSerializer(serializers.ModelSerializer[User]):
             "is_guest",
             "has_password",
         )
-        read_only_fields = ("id", "email", "avatar", "default_avatar", "date_joined", "is_guest")
+        read_only_fields = ("id", "avatar", "default_avatar", "date_joined", "is_guest")
         extra_kwargs: ClassVar[dict[str, dict[str, str]]] = {
             "avatar": {
                 "help_text": (

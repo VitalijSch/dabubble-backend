@@ -29,7 +29,7 @@ def send(email: Email, user: User) -> None:
         subject=email.subject,
         message=render_to_string(email.template, {"user": user} | email.context),
         from_email=settings.DEFAULT_FROM_EMAIL,
-        recipient_list=[user.email],
+        recipient_list=[user.contact_email],
     )
 
 

@@ -17,6 +17,7 @@ EMAIL_MAX_LENGTH = 254
 GOOGLE_SUB_MAX_LENGTH = 255
 GOOGLE_PICTURE_URL_MAX_LENGTH = 2048
 ONE_AVATAR_REQUIRED = "Upload an avatar or choose a default one, not both."
+ONE_WAY_TO_LOG_IN = "An account logs in either by email or by Google, not both."
 GUEST_NAME = "Gast"
 GUEST_EMAIL_DOMAIN = "guest.invalid"
 
@@ -53,6 +54,12 @@ class EmailUserManager(BaseUserManager["User"]):
             extra_fields.setdefault("default_avatar", DefaultAvatar.AVATAR_0)
         user = self.model(email=normalized_email(email), **extra_fields)
         user.set_password(password)
+        user.save(using=self._db)
+        return user
+
+    def create_google_account(self, google_sub: str, **profile: object) -> User:
+        user = self.model(google_sub=google_sub, **profile)
+        user.set_unusable_password()
         user.save(using=self._db)
         return user
 
@@ -93,7 +100,14 @@ class EmailUserManager(BaseUserManager["User"]):
 
 
 class User(AbstractBaseUser, PermissionsMixin):
-    email = models.EmailField("email address", max_length=EMAIL_MAX_LENGTH, unique=True)
+    email = models.EmailField(
+        "email address",
+        max_length=EMAIL_MAX_LENGTH,
+        unique=True,
+        null=True,
+        blank=True,
+        help_text="Login email of an account with a password, empty for Google accounts.",
+    )
     full_name = models.CharField("full name", max_length=FULL_NAME_MAX_LENGTH)
     avatar = models.ImageField(
         upload_to=avatar_upload_to,
@@ -129,7 +143,13 @@ class User(AbstractBaseUser, PermissionsMixin):
         "Google account ID",
         max_length=GOOGLE_SUB_MAX_LENGTH,
         blank=True,
-        help_text='Google\'s stable ID ("sub") of the linked Google account, empty if none.',
+        help_text='Google\'s stable ID ("sub") of a Google account, empty for email accounts.',
+    )
+    google_email = models.EmailField(
+        "Google email address",
+        max_length=EMAIL_MAX_LENGTH,
+        blank=True,
+        help_text="Email of a Google account, refreshed on every Google login.",
     )
     google_picture_url = models.URLField(
         "Google profile picture",
@@ -167,6 +187,20 @@ class User(AbstractBaseUser, PermissionsMixin):
                 name="users_user_exactly_one_avatar",
                 violation_error_message=ONE_AVATAR_REQUIRED,
             ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(email__isnull=False)
+                    & models.Q(google_sub="")
+                    & models.Q(google_email="")
+                )
+                | (
+                    models.Q(email__isnull=True)
+                    & ~models.Q(google_sub="")
+                    & ~models.Q(google_email="")
+                ),
+                name="users_user_one_way_to_log_in",
+                violation_error_message=ONE_WAY_TO_LOG_IN,
+            ),
             models.UniqueConstraint(
                 fields=["google_sub"],
                 condition=~models.Q(google_sub=""),
@@ -176,9 +210,13 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     def clean(self) -> None:
         super().clean()
-        self.email = normalized_email(self.email)
+        self.email = normalized_email(self.email) if self.email else None
         if not has_exactly_one_avatar(self.avatar, self.default_avatar, self.google_picture_url):
             raise ValidationError({"default_avatar": ONE_AVATAR_REQUIRED})
 
     def __str__(self) -> str:
-        return self.email
+        return self.contact_email
+
+    @property
+    def contact_email(self) -> str:
+        return self.email or self.google_email

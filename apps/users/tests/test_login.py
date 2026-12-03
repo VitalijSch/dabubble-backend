@@ -5,7 +5,7 @@ from rest_framework.throttling import ScopedRateThrottle
 
 from apps.users.throttling import LoginEmailRateThrottle
 
-from .factories import UserFactory
+from .factories import GoogleUserFactory, UserFactory
 from .log_in import (
     ADA_EMAIL,
     CSRF_CHECK_FAILED,
@@ -189,3 +189,12 @@ def test_login_is_rate_limited_per_email_address(monkeypatch: pytest.MonkeyPatch
         HTTPStatus.TOO_MANY_REQUESTS,
         HTTPStatus.BAD_REQUEST,
     ]
+
+
+def test_email_of_a_google_account_cannot_log_in_with_a_password() -> None:
+    GoogleUserFactory.create(google_email=ADA_EMAIL)
+
+    response = log_in(browser_with_csrf_cookie(), login_form())
+
+    assert response.status_code == HTTPStatus.BAD_REQUEST
+    assert WRONG_CREDENTIALS in str(response.json())

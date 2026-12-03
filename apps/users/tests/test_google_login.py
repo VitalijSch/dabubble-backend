@@ -7,7 +7,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from apps.users import google as google_client
 from apps.users.models import FULL_NAME_MAX_LENGTH, User
 
-from .factories import UserFactory
+from .factories import BOTH_ACCOUNTS, GoogleUserFactory, UserFactory
 from .fake_google import ADA_GOOGLE_NAME, ADA_GOOGLE_SUB, FakeGoogle, query_of
 from .google_login import (
     come_back_from_google,
@@ -55,7 +55,7 @@ def test_new_google_user_gets_an_active_verified_account_without_password(
     log_in_with_google(browser, google)
 
     user = User.objects.get(google_sub=ADA_GOOGLE_SUB)
-    assert user.email == ADA_EMAIL
+    assert user.google_email == ADA_EMAIL
     assert user.full_name == ADA_GOOGLE_NAME
     assert user.is_active
     assert user.email_verified_at is not None
@@ -88,17 +88,19 @@ def test_failed_login_goes_back_to_the_frontend_with_only_the_reason(
 def test_returning_google_user_is_found_by_google_id_even_after_changing_the_email(
     google: FakeGoogle,
 ) -> None:
-    ada = UserFactory.create(email="ada.old@example.com", google_sub=ADA_GOOGLE_SUB)
+    ada = GoogleUserFactory.create(google_sub=ADA_GOOGLE_SUB, google_email="ada.old@example.com")
     browser = browser_without_csrf_cookie()
 
     response = log_in_with_google(browser, google)
 
+    ada.refresh_from_db()
     assert frontend_query_of(response) == SUCCESS
     assert current_user(browser).json()["id"] == ada.pk
+    assert ada.google_email == ADA_EMAIL
     assert User.objects.count() == 1
 
 
-def test_account_with_the_same_email_is_linked_when_google_verified_the_email(
+def test_google_login_with_the_email_of_an_email_account_creates_a_separate_account(
     google: FakeGoogle,
 ) -> None:
     ada = UserFactory.create(email=ADA_EMAIL)
@@ -106,26 +108,23 @@ def test_account_with_the_same_email_is_linked_when_google_verified_the_email(
 
     response = log_in_with_google(browser, google)
 
-    ada.refresh_from_db()
     assert frontend_query_of(response) == SUCCESS
-    assert current_user(browser).json()["id"] == ada.pk
-    assert ada.google_sub == ADA_GOOGLE_SUB
-    assert ada.has_usable_password()
+    assert current_user(browser).json()["id"] != ada.pk
+    assert current_user(browser).json()["email"] == ADA_EMAIL
+    assert User.objects.count() == BOTH_ACCOUNTS
 
 
-def test_account_with_the_same_email_is_not_linked_when_google_did_not_verify_the_email(
+def test_email_account_with_the_same_email_stays_untouched_by_a_google_login(
     google: FakeGoogle,
 ) -> None:
-    ada = UserFactory.create(email=ADA_EMAIL)
-    google.person["email_verified"] = False
-    browser = browser_without_csrf_cookie()
+    ada = UserFactory.create(email=ADA_EMAIL, full_name="Ada from the sign-up")
 
-    response = log_in_with_google(browser, google)
+    log_in_with_google(browser_without_csrf_cookie(), google)
 
     ada.refresh_from_db()
-    assert frontend_query_of(response) == EMAIL_NOT_VERIFIED
     assert ada.google_sub == ""
-    assert current_user(browser).status_code == HTTPStatus.FORBIDDEN
+    assert ada.full_name == "Ada from the sign-up"
+    assert ada.has_usable_password()
 
 
 def test_google_user_with_an_unverified_email_gets_no_account(google: FakeGoogle) -> None:
@@ -137,61 +136,56 @@ def test_google_user_with_an_unverified_email_gets_no_account(google: FakeGoogle
     assert not User.objects.exists()
 
 
-def test_email_is_matched_ignoring_case(google: FakeGoogle) -> None:
-    ada = UserFactory.create(email=ADA_EMAIL)
+def test_google_email_is_stored_in_lower_case(google: FakeGoogle) -> None:
     google.person["email"] = "Ada@Example.com"
-    browser = browser_without_csrf_cookie()
 
-    log_in_with_google(browser, google)
+    user = log_in_with_google_as_ada(google)
 
-    assert current_user(browser).json()["id"] == ada.pk
+    assert user.google_email == ADA_EMAIL
 
 
-def test_unfinished_sign_up_with_the_same_email_is_activated_and_loses_its_password(
+def test_unfinished_sign_up_with_the_same_email_keeps_waiting_for_its_verification(
     google: FakeGoogle,
 ) -> None:
     unfinished = UserFactory.create(email=ADA_EMAIL, is_active=False, email_verified_at=None)
-    browser = browser_without_csrf_cookie()
 
-    log_in_with_google(browser, google)
+    log_in_with_google_as_ada(google)
 
     unfinished.refresh_from_db()
-    assert current_user(browser).json()["id"] == unfinished.pk
-    assert unfinished.is_active
-    assert unfinished.email_verified_at is not None
-    assert not unfinished.has_usable_password()
+    assert not unfinished.is_active
+    assert unfinished.email_verified_at is None
+    assert unfinished.has_usable_password()
 
 
-@pytest.mark.parametrize(
-    "account",
-    [
-        {"email": ADA_EMAIL, "is_active": False},
-        {"email": "ada.old@example.com", "google_sub": ADA_GOOGLE_SUB, "is_active": False},
-    ],
-    ids=["found by email", "found by Google ID"],
-)
-def test_deactivated_account_cannot_log_in_with_google(
-    google: FakeGoogle, account: dict[str, object]
+def test_deactivated_google_account_cannot_log_in_with_google(google: FakeGoogle) -> None:
+    GoogleUserFactory.create(google_sub=ADA_GOOGLE_SUB, is_active=False)
+    browser = browser_without_csrf_cookie()
+
+    response = log_in_with_google(browser, google)
+
+    assert frontend_query_of(response) == FAILED
+    assert current_user(browser).status_code == HTTPStatus.FORBIDDEN
+
+
+def test_deactivated_email_account_with_the_same_email_does_not_block_the_google_login(
+    google: FakeGoogle,
 ) -> None:
-    UserFactory.create(**account)
-    browser = browser_without_csrf_cookie()
+    UserFactory.create(email=ADA_EMAIL, is_active=False)
 
-    response = log_in_with_google(browser, google)
+    response = log_in_with_google(browser_without_csrf_cookie(), google)
 
-    assert frontend_query_of(response) == FAILED
-    assert current_user(browser).status_code == HTTPStatus.FORBIDDEN
+    assert frontend_query_of(response) == SUCCESS
 
 
-def test_account_linked_to_another_google_account_is_not_taken_over(google: FakeGoogle) -> None:
-    ada = UserFactory.create(email=ADA_EMAIL, google_sub="another-google-account")
-    browser = browser_without_csrf_cookie()
+def test_other_google_account_with_the_same_email_gets_its_own_account(
+    google: FakeGoogle,
+) -> None:
+    other = GoogleUserFactory.create(google_sub="another-google-account", google_email=ADA_EMAIL)
 
-    response = log_in_with_google(browser, google)
+    user = log_in_with_google_as_ada(google)
 
-    ada.refresh_from_db()
-    assert frontend_query_of(response) == FAILED
-    assert ada.google_sub == "another-google-account"
-    assert current_user(browser).status_code == HTTPStatus.FORBIDDEN
+    assert user.pk != other.pk
+    assert User.objects.count() == BOTH_ACCOUNTS
 
 
 def test_google_login_ends_a_guest_session_without_linking_the_guest(google: FakeGoogle) -> None:
@@ -245,3 +239,9 @@ def test_google_login_is_rate_limited_per_ip_address_across_both_steps(
     assert frontend_query_of(first_login) == SUCCESS
     assert next_start.status_code == HTTPStatus.FOUND
     assert frontend_query_of(next_start) == TOO_MANY_REQUESTS
+
+
+def log_in_with_google_as_ada(google: FakeGoogle) -> User:
+    response = log_in_with_google(browser_without_csrf_cookie(), google)
+    assert frontend_query_of(response) == SUCCESS
+    return User.objects.get(google_sub=ADA_GOOGLE_SUB)

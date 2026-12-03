@@ -5,7 +5,7 @@ from django.db import IntegrityError
 
 from apps.users.models import DefaultAvatar, User
 
-from .factories import DEFAULT_PASSWORD, UserFactory
+from .factories import BOTH_ACCOUNTS, DEFAULT_PASSWORD, GoogleUserFactory, UserFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -107,6 +107,41 @@ def test_clean_reports_a_google_picture_next_to_a_default_avatar() -> None:
         user.clean()
 
     assert "default_avatar" in error.value.message_dict
+
+
+def test_account_cannot_log_in_by_email_and_by_google_at_once() -> None:
+    with pytest.raises(IntegrityError):
+        UserFactory.create(google_sub="google-ada", google_email="ada@example.com")
+
+
+def test_account_needs_a_way_to_log_in() -> None:
+    with pytest.raises(IntegrityError):
+        UserFactory.create(email=None)
+
+
+def test_google_account_needs_its_google_email() -> None:
+    with pytest.raises(IntegrityError):
+        GoogleUserFactory.create(google_email="")
+
+
+def test_email_account_and_google_account_may_share_an_email() -> None:
+    UserFactory.create(email="ada@example.com")
+
+    GoogleUserFactory.create(google_email="ada@example.com")
+
+    assert User.objects.count() == BOTH_ACCOUNTS
+
+
+def test_google_account_is_shown_by_its_google_email() -> None:
+    assert str(GoogleUserFactory.build(google_email="ada@gmail.com")) == "ada@gmail.com"
+
+
+def test_clean_leaves_the_missing_email_of_a_google_account_missing() -> None:
+    user = GoogleUserFactory.build()
+
+    user.clean()
+
+    assert user.email is None
 
 
 def test_clean_reports_missing_avatar() -> None:

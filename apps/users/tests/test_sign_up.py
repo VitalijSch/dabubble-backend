@@ -10,7 +10,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from apps.users.models import User, normalized_email
 from apps.users.serializers import SignUpDetailsSerializer
 
-from .factories import UserFactory
+from .factories import BOTH_ACCOUNTS, GoogleUserFactory, UserFactory
 from .sign_up import STRONG_PASSWORD, SignUpRequests, png_bytes, png_file, sign_up_form
 
 pytestmark = pytest.mark.django_db
@@ -155,6 +155,15 @@ def test_taken_email_is_rejected_whatever_its_case(sign_up: SignUpRequests) -> N
     assert response.status_code == HTTPStatus.BAD_REQUEST
     assert "email" in response.json()
     assert User.objects.count() == 1
+
+
+def test_email_of_a_google_account_can_still_sign_up(sign_up: SignUpRequests) -> None:
+    GoogleUserFactory.create(google_email="ada@example.com")
+
+    response = sign_up(sign_up_form(email="ada@example.com"))
+
+    assert response.status_code == HTTPStatus.CREATED
+    assert User.objects.count() == BOTH_ACCOUNTS
 
 
 def test_email_taken_while_signing_up_is_reported_like_a_taken_email(

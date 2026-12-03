@@ -92,7 +92,7 @@ def test_guest_has_no_password_to_log_in_with() -> None:
 def test_guest_addresses_are_on_a_domain_that_can_never_receive_email() -> None:
     guest_id = guest_id_after_logging_in(browser_with_csrf_cookie())
 
-    assert User.objects.get(pk=guest_id).email.endswith(".invalid")
+    assert User.objects.get(pk=guest_id).contact_email.endswith(".invalid")
 
 
 def test_guest_login_replaces_the_session_of_a_logged_in_member() -> None:

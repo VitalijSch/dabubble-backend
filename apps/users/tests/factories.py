@@ -6,6 +6,7 @@ from factory.faker import Faker
 from apps.users.models import GUEST_EMAIL_DOMAIN, GUEST_NAME, DefaultAvatar, User
 
 DEFAULT_PASSWORD = "test-password"
+BOTH_ACCOUNTS = 2
 
 
 class UserFactory(DjangoModelFactory[User]):
@@ -27,4 +28,17 @@ class GuestFactory(DjangoModelFactory[User]):
     full_name = GUEST_NAME
     default_avatar = DefaultAvatar.AVATAR_0
     is_guest = True
+    password = Password(None)
+
+
+class GoogleUserFactory(DjangoModelFactory[User]):
+    class Meta:
+        model = User
+
+    email = None
+    google_sub = Sequence(lambda n: f"google-account-{n}")
+    google_email = Sequence(lambda n: f"google-user{n}@example.com")
+    full_name = Faker("name")
+    default_avatar = DefaultAvatar.AVATAR_0
+    email_verified_at = LazyFunction(timezone.now)
     password = Password(None)
