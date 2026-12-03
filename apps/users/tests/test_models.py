@@ -9,6 +9,8 @@ from .factories import DEFAULT_PASSWORD, UserFactory
 
 pytestmark = pytest.mark.django_db
 
+GOOGLE_PICTURE_URL = "https://lh3.googleusercontent.com/a/ada=s96-c"
+
 
 def test_project_uses_the_custom_user_model() -> None:
     assert get_user_model() is User
@@ -79,6 +81,32 @@ def test_user_needs_exactly_one_avatar() -> None:
 def test_user_cannot_have_two_avatars() -> None:
     with pytest.raises(IntegrityError):
         UserFactory.create(avatar="avatars/x.png", default_avatar=DefaultAvatar.AVATAR_1)
+
+
+def test_user_cannot_have_a_google_picture_and_a_default_avatar() -> None:
+    with pytest.raises(IntegrityError):
+        UserFactory.create(
+            google_picture_url=GOOGLE_PICTURE_URL, default_avatar=DefaultAvatar.AVATAR_1
+        )
+
+
+def test_user_with_only_a_google_picture_has_exactly_one_avatar() -> None:
+    user = UserFactory.create(google_picture_url=GOOGLE_PICTURE_URL, default_avatar="")
+
+    user.clean()
+
+    assert user.google_picture_url == GOOGLE_PICTURE_URL
+
+
+def test_clean_reports_a_google_picture_next_to_a_default_avatar() -> None:
+    user = UserFactory.build(
+        google_picture_url=GOOGLE_PICTURE_URL, default_avatar=DefaultAvatar.AVATAR_1
+    )
+
+    with pytest.raises(ValidationError) as error:
+        user.clean()
+
+    assert "default_avatar" in error.value.message_dict
 
 
 def test_clean_reports_missing_avatar() -> None:

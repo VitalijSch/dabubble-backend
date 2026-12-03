@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 
 from authlib.common.errors import AuthlibBaseError
 from authlib.integrations.base_client import OAuthError
@@ -8,7 +9,7 @@ from django.http import HttpRequest
 from joserfc.errors import JoseError
 from rest_framework import serializers
 
-from .models import EMAIL_MAX_LENGTH, GOOGLE_SUB_MAX_LENGTH
+from .models import EMAIL_MAX_LENGTH, GOOGLE_PICTURE_URL_MAX_LENGTH, GOOGLE_SUB_MAX_LENGTH
 
 AUTHORIZATION_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 CODE_EXCHANGE_URL = "https://oauth2.googleapis.com/token"
@@ -19,6 +20,9 @@ SCOPES = "openid email profile"
 SIGNING_ALGORITHMS = ["RS256"]
 TIMEOUT_SECONDS = 10
 CANCELLED_AT_GOOGLE = "access_denied"
+PICTURE_SCHEME = "https"
+PICTURE_HOST_SUFFIX = ".googleusercontent.com"
+NO_PICTURE = ""
 GOOGLE_FAILURES = (AuthlibBaseError, JoseError, OSError)
 ID_TOKEN_CHECKS = {
     "iss": {"essential": True, "values": [ISSUER, ISSUER_WITHOUT_SCHEME]},
@@ -48,7 +52,22 @@ class GoogleClaimsSerializer(serializers.Serializer[dict[str, object]]):
     email = serializers.EmailField(max_length=EMAIL_MAX_LENGTH)
     email_verified = serializers.BooleanField()
     name = serializers.CharField(required=False, allow_blank=True, default="")
-    picture = serializers.CharField(required=False, allow_blank=True, default="")
+    picture = serializers.CharField(required=False, allow_blank=True, default=NO_PICTURE)
+
+    def validate_picture(self, value: str) -> str:
+        if not is_usable_picture_url(value):
+            return NO_PICTURE
+        return value
+
+
+def is_usable_picture_url(url: str) -> bool:
+    return len(url) <= GOOGLE_PICTURE_URL_MAX_LENGTH and is_on_google_picture_host(url)
+
+
+def is_on_google_picture_host(url: str) -> bool:
+    address = urlsplit(url)
+    host = address.hostname or ""
+    return address.scheme == PICTURE_SCHEME and host.endswith(PICTURE_HOST_SUFFIX)
 
 
 google = OAuth().register(

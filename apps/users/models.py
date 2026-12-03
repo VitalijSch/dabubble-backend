@@ -15,6 +15,7 @@ AVATAR_EXTENSIONS = ["jpg", "jpeg", "png", "webp"]
 FULL_NAME_MAX_LENGTH = 150
 EMAIL_MAX_LENGTH = 254
 GOOGLE_SUB_MAX_LENGTH = 255
+GOOGLE_PICTURE_URL_MAX_LENGTH = 2048
 ONE_AVATAR_REQUIRED = "Upload an avatar or choose a default one, not both."
 GUEST_NAME = "Gast"
 GUEST_EMAIL_DOMAIN = "guest.invalid"
@@ -34,8 +35,8 @@ def normalized_email(email: str) -> str:
     return BaseUserManager.normalize_email(email.strip()).lower()
 
 
-def has_exactly_one_avatar(*, avatar: object, default_avatar: object) -> bool:
-    return bool(avatar) != bool(default_avatar)
+def has_exactly_one_avatar(*avatars: object) -> bool:
+    return sum(bool(avatar) for avatar in avatars) == 1
 
 
 def avatar_upload_to(_instance: User, filename: str) -> str:
@@ -130,6 +131,12 @@ class User(AbstractBaseUser, PermissionsMixin):
         blank=True,
         help_text='Google\'s stable ID ("sub") of the linked Google account, empty if none.',
     )
+    google_picture_url = models.URLField(
+        "Google profile picture",
+        max_length=GOOGLE_PICTURE_URL_MAX_LENGTH,
+        blank=True,
+        help_text="Address of the Google profile picture, refreshed on every Google login.",
+    )
 
     EMAIL_FIELD = "email"
     USERNAME_FIELD = "email"
@@ -142,8 +149,21 @@ class User(AbstractBaseUser, PermissionsMixin):
         verbose_name_plural = gettext_lazy("users")
         constraints: ClassVar[list[models.BaseConstraint]] = [
             models.CheckConstraint(
-                condition=(models.Q(avatar="") & ~models.Q(default_avatar=""))
-                | (~models.Q(avatar="") & models.Q(default_avatar="")),
+                condition=(
+                    ~models.Q(avatar="")
+                    & models.Q(default_avatar="")
+                    & models.Q(google_picture_url="")
+                )
+                | (
+                    models.Q(avatar="")
+                    & ~models.Q(default_avatar="")
+                    & models.Q(google_picture_url="")
+                )
+                | (
+                    models.Q(avatar="")
+                    & models.Q(default_avatar="")
+                    & ~models.Q(google_picture_url="")
+                ),
                 name="users_user_exactly_one_avatar",
                 violation_error_message=ONE_AVATAR_REQUIRED,
             ),
@@ -157,7 +177,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     def clean(self) -> None:
         super().clean()
         self.email = normalized_email(self.email)
-        if not has_exactly_one_avatar(avatar=self.avatar, default_avatar=self.default_avatar):
+        if not has_exactly_one_avatar(self.avatar, self.default_avatar, self.google_picture_url):
             raise ValidationError({"default_avatar": ONE_AVATAR_REQUIRED})
 
     def __str__(self) -> str:

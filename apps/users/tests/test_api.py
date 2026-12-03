@@ -68,3 +68,14 @@ def test_guest_has_no_password() -> None:
     response = me_as(GuestFactory.create())
 
     assert response.json()["has_password"] is False
+
+
+def test_avatar_of_a_google_profile_is_the_google_picture_address() -> None:
+    picture_url = "https://lh3.googleusercontent.com/a/me=s96-c"
+    user = UserFactory.create(
+        google_sub=GOOGLE_SUB, google_picture_url=picture_url, default_avatar=""
+    )
+
+    response = me_as(user)
+
+    assert response.json()["avatar"] == picture_url

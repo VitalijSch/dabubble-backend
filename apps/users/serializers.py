@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 from django.conf import settings
 from django.contrib.auth import password_validation
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -55,6 +57,21 @@ class UserSerializer(serializers.ModelSerializer[User]):
             "has_password",
         )
         read_only_fields = ("id", "email", "avatar", "default_avatar", "date_joined", "is_guest")
+        extra_kwargs: ClassVar[dict[str, dict[str, str]]] = {
+            "avatar": {
+                "help_text": (
+                    "Address of the profile picture: the uploaded avatar, or the Google profile "
+                    "picture for accounts linked to Google. `null` when a `default_avatar` is "
+                    "shown instead."
+                )
+            }
+        }
+
+    def to_representation(self, instance: User) -> dict[str, object]:
+        shown: dict[str, object] = super().to_representation(instance)
+        if instance.google_picture_url:
+            shown["avatar"] = instance.google_picture_url
+        return shown
 
 
 class SignUpDetailsSerializer(serializers.Serializer[dict[str, object]]):
@@ -109,9 +126,7 @@ class SignUpSerializer(SignUpDetailsSerializer):
     default_avatar = serializers.ChoiceField(choices=DefaultAvatar.choices, required=False)
 
     def validate(self, attrs: dict[str, object]) -> dict[str, object]:
-        if not has_exactly_one_avatar(
-            avatar=attrs.get("avatar"), default_avatar=attrs.get("default_avatar")
-        ):
+        if not has_exactly_one_avatar(attrs.get("avatar"), attrs.get("default_avatar")):
             raise serializers.ValidationError(
                 {"avatar": "Lade ein eigenes Profilbild hoch oder wähle einen Standard-Avatar."}
             )
@@ -146,7 +161,3 @@ class PasswordResetSerializer(PasswordResetLinkSerializer):
     new_password = serializers.CharField(
         write_only=True, trim_whitespace=False, style={"input_type": "password"}
     )
-
-
-class AvatarSerializer(serializers.Serializer[dict[str, object]]):
-    avatar = serializers.ImageField(validators=AVATAR_RULES)
