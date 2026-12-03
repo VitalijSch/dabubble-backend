@@ -33,6 +33,14 @@ class UserSerializer(serializers.ModelSerializer[User]):
     default_avatar = serializers.ChoiceField(
         choices=DefaultAvatar.choices, allow_blank=True, read_only=True
     )
+    has_password = serializers.BooleanField(
+        source="has_usable_password",
+        read_only=True,
+        help_text=(
+            "`false` for guests and for accounts that only sign in with Google. Without a "
+            "password they cannot confirm a change of their email or password."
+        ),
+    )
 
     class Meta:
         model = User
@@ -44,6 +52,7 @@ class UserSerializer(serializers.ModelSerializer[User]):
             "default_avatar",
             "date_joined",
             "is_guest",
+            "has_password",
         )
         read_only_fields = ("id", "email", "avatar", "default_avatar", "date_joined", "is_guest")
 

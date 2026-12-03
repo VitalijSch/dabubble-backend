@@ -741,12 +741,19 @@ components:
           readOnly: true
           title: Guest
           description: Temporary account from the guest login, deleted after GUEST_ACCOUNT_LIFETIME.
+        has_password:
+          type: boolean
+          readOnly: true
+          description: '`false` for guests and for accounts that only sign in with
+            Google. Without a password they cannot confirm a change of their email
+            or password.'
       required:
       - avatar
       - date_joined
       - default_avatar
       - email
       - full_name
+      - has_password
       - id
       - is_guest
     VerifyEmailError:
