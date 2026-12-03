@@ -1,4 +1,6 @@
-from .models import User
+from django.db import models
+
+from .models import User, normalized_email
 from .tokens import UnusableLinkError, password_reset_token, user_with_uid
 
 
@@ -8,6 +10,13 @@ def is_deactivated(member: User) -> bool:
 
 def is_unfinished_sign_up(member: User) -> bool:
     return not member.is_active and member.email_verified_at is None
+
+
+def password_reset_recipients(email: str) -> models.QuerySet[User]:
+    email_account = User.objects.filter(email=normalized_email(email))
+    if email_account.exists():
+        return email_account
+    return User.objects.filter(google_email=normalized_email(email))
 
 
 def user_for_password_reset_link(*, uid: str, token: str) -> User:

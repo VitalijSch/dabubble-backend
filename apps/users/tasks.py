@@ -3,7 +3,8 @@ from django.tasks import task
 from django.utils import timezone
 
 from . import emails
-from .models import User, normalized_email
+from .models import User
+from .selectors import password_reset_recipients
 
 
 @task()
@@ -14,7 +15,7 @@ def send_verification_email(user_id: int) -> None:
 
 @task()
 def answer_password_reset_request(email: str) -> None:
-    for user in User.objects.filter(email=normalized_email(email)):
+    for user in password_reset_recipients(email):
         for reply in emails.replies_to_password_reset_request(user):
             emails.send(reply, user)
 

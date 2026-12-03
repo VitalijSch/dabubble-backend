@@ -7,7 +7,7 @@ from rest_framework.throttling import ScopedRateThrottle
 
 from apps.users.throttling import PasswordResetEmailRateThrottle
 
-from .factories import GuestFactory, UserFactory
+from .factories import GoogleUserFactory, GuestFactory, UserFactory
 from .log_in import (
     ADA_EMAIL,
     CSRF_CHECK_FAILED,
@@ -95,7 +95,7 @@ def test_unverified_account_gets_the_verification_email_again(
 def test_google_account_without_password_is_told_to_sign_in_with_google(
     password_reset: PasswordResetRequests,
 ) -> None:
-    UserFactory.create(email=ADA_EMAIL, password=None, google_sub="google-ada")
+    GoogleUserFactory.create(google_email=ADA_EMAIL)
 
     password_reset.ask_for_link(browser_with_csrf_cookie(), ADA_EMAIL)
 
@@ -103,10 +103,11 @@ def test_google_account_without_password_is_told_to_sign_in_with_google(
     assert "/reset-password?" not in str(mail.outbox[-1].body)
 
 
-def test_google_account_with_a_password_gets_a_reset_link(
+def test_email_account_sharing_the_email_with_a_google_account_gets_only_a_reset_link(
     password_reset: PasswordResetRequests,
 ) -> None:
-    UserFactory.create(email=ADA_EMAIL, google_sub="google-ada")
+    UserFactory.create(email=ADA_EMAIL)
+    GoogleUserFactory.create(google_email=ADA_EMAIL)
 
     password_reset.ask_for_link(browser_with_csrf_cookie(), ADA_EMAIL)
 
@@ -125,7 +126,7 @@ def test_deactivated_account_gets_no_email(password_reset: PasswordResetRequests
 def test_guest_gets_no_email(password_reset: PasswordResetRequests) -> None:
     guest = GuestFactory.create()
 
-    response = password_reset.ask_for_link(browser_with_csrf_cookie(), guest.email)
+    response = password_reset.ask_for_link(browser_with_csrf_cookie(), guest.contact_email)
 
     assert response.status_code == HTTPStatus.ACCEPTED
     assert mail.outbox == []

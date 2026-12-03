@@ -4,7 +4,7 @@ from django.core.files.storage import default_storage
 
 from apps.users.models import GOOGLE_PICTURE_URL_MAX_LENGTH, DefaultAvatar, User
 
-from .factories import UserFactory
+from .factories import GoogleUserFactory, UserFactory
 from .fake_google import ADA_GOOGLE_NAME, ADA_GOOGLE_SUB, ADA_PICTURE_URL, FakeGoogle
 from .google_login import frontend_query_of, log_in_with_google
 from .log_in import ADA_EMAIL, browser_without_csrf_cookie, current_user
@@ -78,16 +78,19 @@ def test_returning_google_user_shows_the_name_they_changed_at_google(
     assert profile["full_name"] == "Augusta Ada King"
 
 
-def test_linked_account_takes_name_and_picture_from_google(google: FakeGoogle) -> None:
-    UserFactory.create(
+def test_email_account_with_the_same_email_keeps_its_own_name_and_avatar(
+    google: FakeGoogle,
+) -> None:
+    ada = UserFactory.create(
         email=ADA_EMAIL, full_name="Ada from the sign-up", default_avatar=DefaultAvatar.AVATAR_3
     )
 
-    user = log_in_as_ada(google)
+    google_ada = log_in_as_ada(google)
 
-    assert user.full_name == ADA_GOOGLE_NAME
-    assert user.google_picture_url == ADA_PICTURE_URL
-    assert user.default_avatar == ""
+    ada.refresh_from_db()
+    assert ada.full_name == "Ada from the sign-up"
+    assert ada.default_avatar == DefaultAvatar.AVATAR_3
+    assert google_ada.full_name == ADA_GOOGLE_NAME
 
 
 def test_google_user_without_a_picture_gets_the_default_avatar(google: FakeGoogle) -> None:
@@ -153,7 +156,7 @@ def test_picture_address_longer_than_the_longest_length_gets_the_default_avatar(
 
 def test_picture_stored_by_an_earlier_google_login_is_deleted(google: FakeGoogle) -> None:
     stored_name = stored_avatar_named("avatars/ada-from-google.png")
-    UserFactory.create(google_sub=ADA_GOOGLE_SUB, avatar=stored_name, default_avatar="")
+    GoogleUserFactory.create(google_sub=ADA_GOOGLE_SUB, avatar=stored_name, default_avatar="")
 
     user = log_in_as_ada(google)
 

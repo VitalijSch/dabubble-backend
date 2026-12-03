@@ -7,14 +7,12 @@ from rest_framework.test import APIClient
 
 from apps.users.models import User
 
-from .factories import GuestFactory, UserFactory
+from .factories import GoogleUserFactory, GuestFactory, UserFactory
 
 if TYPE_CHECKING:
     from rest_framework.response import _MonkeyPatchedResponse as ApiAnswer
 
 pytestmark = pytest.mark.django_db
-
-GOOGLE_SUB = "google-account-1"
 
 
 def me_as(user: User) -> ApiAnswer:
@@ -53,15 +51,15 @@ def test_user_who_signed_up_with_a_password_has_a_password() -> None:
 
 
 def test_user_who_signed_up_with_google_has_no_password() -> None:
-    response = me_as(UserFactory.create(google_sub=GOOGLE_SUB, password=None))
+    response = me_as(GoogleUserFactory.create())
 
     assert response.json()["has_password"] is False
 
 
-def test_user_who_linked_google_to_a_password_account_keeps_the_password() -> None:
-    response = me_as(UserFactory.create(google_sub=GOOGLE_SUB))
+def test_email_of_a_google_account_is_its_google_email() -> None:
+    response = me_as(GoogleUserFactory.create(google_email="ada@gmail.com"))
 
-    assert response.json()["has_password"] is True
+    assert response.json()["email"] == "ada@gmail.com"
 
 
 def test_guest_has_no_password() -> None:
@@ -72,9 +70,7 @@ def test_guest_has_no_password() -> None:
 
 def test_avatar_of_a_google_profile_is_the_google_picture_address() -> None:
     picture_url = "https://lh3.googleusercontent.com/a/me=s96-c"
-    user = UserFactory.create(
-        google_sub=GOOGLE_SUB, google_picture_url=picture_url, default_avatar=""
-    )
+    user = GoogleUserFactory.create(google_picture_url=picture_url, default_avatar="")
 
     response = me_as(user)
 

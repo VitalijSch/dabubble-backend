@@ -13,7 +13,7 @@ class UserAdmin(BaseUserAdmin[User]):
 
     ordering = ("email",)
     list_display = (
-        "email",
+        "contact_email",
         "full_name",
         "is_staff",
         "is_active",
@@ -21,7 +21,7 @@ class UserAdmin(BaseUserAdmin[User]):
         "email_verified_at",
     )
     list_filter = ("is_staff", "is_superuser", "is_active", "is_guest", "groups")
-    search_fields = ("email", "full_name")
+    search_fields = ("email", "google_email", "full_name")
 
     fieldsets = (
         (None, {"fields": ("email", "password")}),
@@ -39,13 +39,21 @@ class UserAdmin(BaseUserAdmin[User]):
                 )
             },
         ),
+        ("Google", {"fields": ("google_sub", "google_email", "google_picture_url")}),
         (_("Important dates"), {"fields": ("last_login", "date_joined", "email_verified_at")}),
         (
             _("Privacy policy"),
             {"fields": ("privacy_policy_accepted_at", "privacy_policy_version")},
         ),
     )
-    readonly_fields = ("is_guest", "privacy_policy_accepted_at", "privacy_policy_version")
+    readonly_fields = (
+        "is_guest",
+        "privacy_policy_accepted_at",
+        "privacy_policy_version",
+        "google_sub",
+        "google_email",
+        "google_picture_url",
+    )
     add_fieldsets = (
         (
             None,

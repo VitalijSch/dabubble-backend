@@ -37,7 +37,7 @@ paths:
       description: |-
         Where Google sends the browser back to. Checks Google's answer, logs in (`sessionid` cookie) and sends the browser back to the frontend. Not called by the frontend itself.
 
-        A Google account is found by its Google ID. An existing account with the same email is linked only when Google verified the email; otherwise a new account is created. Every Google login takes the current name and profile picture from Google: `avatar` is the address of Google's picture, or `default_avatar` is `avatar_0` when Google has none or it can't be used. Logging in changes the CSRF token, so read the cookie again.
+        A Google account is found by its Google ID; otherwise a new one is created when Google verified the email. Google accounts are separate from email accounts, even with the same email: a Google login never links or changes an email account. Every Google login takes the current email, name and profile picture from Google: `avatar` is the address of Google's picture, or `default_avatar` is `avatar_0` when Google has none or it can't be used. Logging in changes the CSRF token, so read the cookie again.
       tags:
       - auth
       security:
@@ -717,7 +717,9 @@ components:
           type: string
           format: email
           readOnly: true
-          title: Email address
+          description: The login email of an account with a password, or the Google
+            email of a Google account. An email account and a Google account can have
+            the same email.
         full_name:
           type: string
           maxLength: 150
@@ -747,9 +749,8 @@ components:
         has_password:
           type: boolean
           readOnly: true
-          description: '`false` for guests and for accounts that only sign in with
-            Google. Without a password they cannot confirm a change of their email
-            or password.'
+          description: '`false` for guests and for Google accounts. Without a password
+            they cannot confirm a change of their email or password.'
       required:
       - avatar
       - date_joined
