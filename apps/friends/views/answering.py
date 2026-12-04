@@ -4,7 +4,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.core.openapi import ErrorDetailSerializer
+from apps.core.openapi import NOT_LOGGED_IN_OR_CSRF_CHECK_FAILED, ErrorDetailSerializer
 from apps.friends import services
 from apps.friends.models import Friendship
 from apps.friends.serializers import ReceivedInvitationSerializer
@@ -13,11 +13,6 @@ from apps.users.views.me import logged_in_user
 
 INVITATION_NOT_FOUND = "Diese Einladung gibt es nicht mehr oder sie ist nicht an dich."
 NOT_YOUR_INVITATION = "Diese Einladung gibt es nicht mehr oder sie gehört nicht zu dir."
-
-NOT_LOGGED_IN_OR_CSRF_CHECK_FAILED = OpenApiResponse(
-    response=ErrorDetailSerializer,
-    description="Not logged in, or the CSRF check failed.",
-)
 
 
 class AcceptInvitationView(APIView):

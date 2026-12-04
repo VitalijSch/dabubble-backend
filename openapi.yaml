@@ -432,6 +432,40 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorDetail'
           description: Not logged in.
+  /api/v1/friends/{user_id}/:
+    delete:
+      operationId: friends_destroy
+      description: |-
+        End the friendship with this user. Both stop seeing each other at once, and either can invite the other again later.
+
+        Needs the `X-CSRFToken` header (see `auth/csrf/`).
+      parameters:
+      - in: path
+        name: user_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - friends
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: Unfriended.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetail'
+          description: Not logged in, or the CSRF check failed.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetail'
+          description: 'No friend with this user ID: a stranger, a waiting invitation,
+            or no such user. The answer is the same so it tells nothing about other
+            users.'
   /api/v1/friends/invitations/:
     post:
       operationId: friends_invitations_create
