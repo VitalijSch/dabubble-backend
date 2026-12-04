@@ -16,6 +16,7 @@ cp .env.example .env
 make install
 make db
 make migrate
+make demo-users
 uv run python manage.py createsuperuser
 make dev          # http://localhost:8000, with the background task worker
 ```
@@ -56,6 +57,7 @@ Useful URLs locally:
 | `make server` | Run only the dev server (Daphne, HTTP + WebSockets) |
 | `make worker` | Run only the background task worker (auto-reloads) |
 | `make migrate` | Apply database migrations |
+| `make demo-users` | Create the demo users new guests are friends with (safe to run again) |
 | `make test` | Run tests with coverage |
 | `make lint` | Ruff lint |
 | `make format` | Ruff format + auto-fix |
@@ -124,6 +126,8 @@ Also needed: PostgreSQL 15 or newer, Redis (Channels layer and rate-limit cache)
 1. Set the environment variables from `.env.example` on the server. Production requires `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `DATABASE_URL`, `REDIS_URL`, `DJANGO_EMAIL_HOST` (plus credentials), `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, the `SUPABASE_*` storage variables and the frontend origins. `SENTRY_DSN` is optional.
 2. Run migrations as a **separate release step** before starting the new version, never on every container start:
    `docker run --rm --env-file .env dabubble-backend python manage.py migrate`
+   then create the demo users, which keeps existing ones:
+   `docker run --rm --env-file .env dabubble-backend python manage.py create_demo_users`
 3. Verify the configuration: `docker run --rm --env-file .env dabubble-backend python manage.py check --deploy`
 4. Start or restart `web` and `worker`.
 5. After HTTPS is confirmed working, raise `DJANGO_SECURE_HSTS_SECONDS` to `31536000`.

@@ -1,4 +1,4 @@
-.PHONY: install db dev server worker migrate test lint format format-check typecheck comments schema check
+.PHONY: install db dev server worker migrate demo-users test lint format format-check typecheck comments schema check
 
 install:   ; uv sync
 db:        ; docker compose up -d --wait db redis
@@ -6,6 +6,7 @@ dev:       ; $(MAKE) -j2 server worker
 server:    ; uv run python manage.py runserver
 worker:    ; uv run python manage.py db_worker --reload
 migrate:   ; uv run python manage.py migrate
+demo-users: ; uv run python manage.py create_demo_users
 test:      ; uv run pytest --cov
 lint:      ; uv run ruff check --ignore-noqa .
 format:    ; uv run ruff format . && uv run ruff check --fix .
