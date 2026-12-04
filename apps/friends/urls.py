@@ -1,12 +1,8 @@
 from django.urls import path
 
-from .views import (
-    AcceptInvitationView,
-    InvitationsView,
-    InvitationView,
-    ReceivedInvitationsView,
-    SentInvitationsView,
-)
+from .views.answering import AcceptInvitationView, InvitationView
+from .views.invitation_lists import ReceivedInvitationsView, SentInvitationsView
+from .views.sending import InvitationsView
 
 app_name = "friends"
 
