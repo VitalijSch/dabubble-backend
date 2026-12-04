@@ -402,6 +402,64 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorDetail'
           description: Too many requests. Try again later.
+  /api/v1/friends/invitations/:
+    post:
+      operationId: friends_invitations_create
+      description: |-
+        Invite someone to be friends by the exact email of their account: the login email, or the Google email of a Google account. Both see each other once the invited person accepts.
+
+        When that person already invited the logged-in user, their invitation is accepted instead and the answer is `200`. Guests and accounts that are not active can't be invited. Every request counts towards the rate limit, refused ones too.
+
+        Needs the `X-CSRFToken` header (see `auth/csrf/`).
+      tags:
+      - friends
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvitationRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/InvitationRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InvitationRequestRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SentInvitation'
+          description: Invitation sent. It waits for the other person to accept.
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceivedInvitation'
+          description: The other person's invitation was accepted. You are friends
+            now.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationRequestValidationError'
+          description: The data is invalid. Messages per field, ready to show under
+            the inputs.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetail'
+          description: Not logged in, or the CSRF check failed.
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetail'
+          description: Too many requests. Try again later.
   /api/v1/me/:
     get:
       operationId: me_retrieve
@@ -655,6 +713,30 @@ components:
           type: string
       required:
       - detail
+    InvitationRequestRequest:
+      type: object
+      description: 'The email of the person to invite: their login email or their
+        Google email.'
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+          maxLength: 254
+      required:
+      - email
+    InvitationRequestValidationError:
+      type: object
+      description: 'Field errors: one or more German messages per invalid field (InvitationRequest).'
+      properties:
+        email:
+          type: array
+          items:
+            type: string
+        non_field_errors:
+          type: array
+          items:
+            type: string
     LoginError:
       oneOf:
       - $ref: '#/components/schemas/LoginValidationError'
@@ -825,6 +907,78 @@ components:
           type: array
           items:
             type: string
+    PublicProfile:
+      type: object
+      description: 'What other users see of a user: name and avatar.'
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        full_name:
+          type: string
+          readOnly: true
+        avatar:
+          type: string
+          format: uri
+          nullable: true
+          readOnly: true
+          description: 'Address of the profile picture: the uploaded avatar, or the
+            Google profile picture for accounts linked to Google. `null` when a `default_avatar`
+            is shown instead.'
+        default_avatar:
+          readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/DefaultAvatarEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+      required:
+      - avatar
+      - default_avatar
+      - full_name
+      - id
+    ReceivedInvitation:
+      type: object
+      description: An invitation the logged-in user received. `person` is the one
+        who sent it.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        person:
+          allOf:
+          - $ref: '#/components/schemas/PublicProfile'
+          readOnly: true
+        accepted_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          description: When the invitee accepted, empty while the invitation is pending.
+      required:
+      - accepted_at
+      - id
+      - person
+    SentInvitation:
+      type: object
+      description: An invitation the logged-in user sent. `person` is the invited
+        person.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        person:
+          allOf:
+          - $ref: '#/components/schemas/PublicProfile'
+          readOnly: true
+        accepted_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          description: When the invitee accepted, empty while the invitation is pending.
+      required:
+      - accepted_at
+      - id
+      - person
     SignUpDetailsRequest:
       type: object
       description: |-

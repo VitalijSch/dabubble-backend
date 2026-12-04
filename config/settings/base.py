@@ -177,6 +177,7 @@ REST_FRAMEWORK = {
         "password_reset_link": "30/hour",
         "email_change": "10/hour",
         "email_change_confirm": "30/hour",
+        "friend_invitation": "20/hour",
     },
     "NUM_PROXIES": 0,
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",

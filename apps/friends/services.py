@@ -11,19 +11,23 @@ from apps.users.models import User
 EMAIL_ACCOUNTS_FIRST = F("email").asc(nulls_last=True)
 
 
-class NoAccountToInviteError(Exception):
+class InvitationRefusedError(Exception):
     pass
 
 
-class InvitingYourselfError(Exception):
+class NoAccountToInviteError(InvitationRefusedError):
     pass
 
 
-class AlreadyFriendsError(Exception):
+class InvitingYourselfError(InvitationRefusedError):
     pass
 
 
-class AlreadyInvitedError(Exception):
+class AlreadyFriendsError(InvitationRefusedError):
+    pass
+
+
+class AlreadyInvitedError(InvitationRefusedError):
     pass
 
 
