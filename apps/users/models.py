@@ -66,6 +66,10 @@ class EmailUserManager(BaseUserManager["User"]):
     def is_email_taken(self, email: str) -> bool:
         return self.filter(email__iexact=normalized_email(email)).exists()
 
+    def with_contact_email(self, email: str) -> models.QuerySet[User]:
+        contact_email = normalized_email(email)
+        return self.filter(models.Q(email=contact_email) | models.Q(google_email=contact_email))
+
     def awaiting_verification(self, email: str) -> models.QuerySet[User]:
         return self.filter(
             email=normalized_email(email), is_active=False, email_verified_at__isnull=True
