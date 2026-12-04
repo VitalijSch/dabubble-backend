@@ -145,3 +145,12 @@ def friendship_between(user: User, friend: User) -> Friendship:
     if friendship is None:
         raise NotFriendsError
     return friendship
+
+
+def befriend_demo_users(guest: User) -> None:
+    accepted_at = timezone.now()
+    friendships = [
+        Friendship(inviter=demo_user, invitee=guest, accepted_at=accepted_at)
+        for demo_user in User.objects.filter(is_demo=True)
+    ]
+    Friendship.objects.bulk_create(friendships)
