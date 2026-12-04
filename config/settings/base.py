@@ -28,7 +28,7 @@ THIRD_PARTY_APPS = [
     "channels",
     "django_tasks_db",
 ]
-LOCAL_APPS = ["apps.core", "apps.users"]
+LOCAL_APPS = ["apps.core", "apps.users", "apps.friends"]
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
 
 AUTH_USER_MODEL = "users.User"
@@ -177,6 +177,7 @@ REST_FRAMEWORK = {
         "password_reset_link": "30/hour",
         "email_change": "10/hour",
         "email_change_confirm": "30/hour",
+        "friend_invitation": "20/hour",
     },
     "NUM_PROXIES": 0,
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",

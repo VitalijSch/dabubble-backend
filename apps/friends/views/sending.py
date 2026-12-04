@@ -1,0 +1,90 @@
+from drf_spectacular.utils import OpenApiResponse, extend_schema
+from rest_framework import exceptions, serializers, status
+from rest_framework.request import Request
+from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
+from rest_framework.views import APIView
+
+from apps.core.openapi import RATE_LIMITED, ErrorDetailSerializer, validation_error_response
+from apps.friends import services
+from apps.friends.models import Friendship
+from apps.friends.serializers import (
+    InvitationRequestSerializer,
+    ReceivedInvitationSerializer,
+    SentInvitationSerializer,
+)
+from apps.users.models import User
+from apps.users.views.me import logged_in_user
+
+REFUSAL_REASONS: dict[type[services.InvitationRefusedError], str] = {
+    services.NoAccountToInviteError: "Wir haben kein Konto mit dieser E-Mail-Adresse gefunden.",
+    services.InvitingYourselfError: "Du kannst dich nicht selbst einladen.",
+    services.AlreadyFriendsError: "Ihr seid bereits befreundet.",
+    services.AlreadyInvitedError: "Du hast diese Person bereits eingeladen.",
+}
+
+GUESTS_CANNOT_INVITE = "Gäste können keine Freunde einladen."
+
+NOT_ALLOWED_TO_INVITE = OpenApiResponse(
+    response=ErrorDetailSerializer,
+    description=(
+        "Not logged in, the CSRF check failed, or the user is a guest. Guests are temporary "
+        "and can't send invitations."
+    ),
+)
+
+
+class InvitationsView(APIView):
+    throttle_classes = (ScopedRateThrottle,)
+    throttle_scope = "friend_invitation"
+
+    @extend_schema(
+        description=(
+            "Invite someone to be friends by the exact email of their account: the login email, "
+            "or the Google email of a Google account. Both see each other once the invited "
+            "person accepts.\n"
+            "\n"
+            "When that person already invited the logged-in user, their invitation is accepted "
+            "instead and the answer is `200`. Guests and accounts that are not active can't be "
+            "invited. Every request counts towards the rate limit, refused ones too.\n"
+            "\n"
+            "Needs the `X-CSRFToken` header (see `auth/csrf/`)."
+        ),
+        request=InvitationRequestSerializer,
+        responses={
+            201: OpenApiResponse(
+                response=SentInvitationSerializer,
+                description="Invitation sent. It waits for the other person to accept.",
+            ),
+            200: OpenApiResponse(
+                response=ReceivedInvitationSerializer,
+                description="The other person's invitation was accepted. You are friends now.",
+            ),
+            400: validation_error_response(InvitationRequestSerializer),
+            403: NOT_ALLOWED_TO_INVITE,
+            429: RATE_LIMITED,
+        },
+    )
+    def post(self, request: Request) -> Response:
+        serializer = InvitationRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        email = serializer.validated_data["email"]
+        friendship = send_or_accept_or_explain(logged_in_user(request), email)
+        return answer_with(friendship, request)
+
+
+def send_or_accept_or_explain(user: User, email: str) -> Friendship:
+    try:
+        return services.send_or_accept_invitation(user, email)
+    except services.GuestsCannotInviteError as error:
+        raise exceptions.PermissionDenied(GUESTS_CANNOT_INVITE) from error
+    except services.InvitationRefusedError as error:
+        raise serializers.ValidationError({"email": [REFUSAL_REASONS[type(error)]]}) from error
+
+
+def answer_with(friendship: Friendship, request: Request) -> Response:
+    context = {"request": request}
+    if friendship.accepted_at is None:
+        sent = SentInvitationSerializer(friendship, context=context)
+        return Response(sent.data, status=status.HTTP_201_CREATED)
+    return Response(ReceivedInvitationSerializer(friendship, context=context).data)

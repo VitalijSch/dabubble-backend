@@ -5,6 +5,7 @@ from django.contrib import auth
 from django.db import transaction
 from django.http import HttpRequest
 
+from apps.friends.services import befriend_demo_users
 from apps.users.models import User, normalized_email
 from apps.users.tasks import delete_expired_guests
 
@@ -53,7 +54,7 @@ def log_in_as_guest(request: HttpRequest) -> User:
 
 
 def start_guest_session(request: HttpRequest) -> User:
-    guest = User.objects.create_guest()
+    guest = create_guest_with_demo_friends()
     auth.login(request, guest)
     request.session.set_expiry(guest.date_joined + settings.GUEST_ACCOUNT_LIFETIME)
     transaction.on_commit(delete_expired_guests.enqueue)
@@ -62,3 +63,10 @@ def start_guest_session(request: HttpRequest) -> User:
 
 def log_out(request: HttpRequest) -> None:
     auth.logout(request)
+
+
+def create_guest_with_demo_friends() -> User:
+    with transaction.atomic():
+        guest = User.objects.create_guest()
+        befriend_demo_users(guest)
+        return guest

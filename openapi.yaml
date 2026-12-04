@@ -402,6 +402,259 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorDetail'
           description: Too many requests. Try again later.
+  /api/v1/friends/:
+    get:
+      operationId: friends_list
+      description: 'The logged-in user''s friends, sorted by name: everyone who accepted
+        an invitation from them or whose invitation they accepted. Only these users
+        are visible to them.'
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: Eine Seitenzahl in der paginierten Ergebnismenge.
+        schema:
+          type: integer
+      tags:
+      - friends
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPublicProfileList'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetail'
+          description: Not logged in.
+  /api/v1/friends/{user_id}/:
+    delete:
+      operationId: friends_destroy
+      description: |-
+        End the friendship with this user. Both stop seeing each other at once, and either can invite the other again later.
+
+        Needs the `X-CSRFToken` header (see `auth/csrf/`).
+      parameters:
+      - in: path
+        name: user_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - friends
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: Unfriended.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetail'
+          description: Not logged in, or the CSRF check failed.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetail'
+          description: 'No friend with this user ID: a stranger, a waiting invitation,
+            or no such user. The answer is the same so it tells nothing about other
+            users.'
+  /api/v1/friends/invitations/:
+    post:
+      operationId: friends_invitations_create
+      description: |-
+        Invite someone to be friends by the exact email of their account: the login email, or the Google email of a Google account. Both see each other once the invited person accepts.
+
+        When that person already invited the logged-in user, their invitation is accepted instead and the answer is `200`. Guests and accounts that are not active can't be invited. Every request counts towards the rate limit, refused ones too.
+
+        Needs the `X-CSRFToken` header (see `auth/csrf/`).
+      tags:
+      - friends
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvitationRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/InvitationRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InvitationRequestRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SentInvitation'
+          description: Invitation sent. It waits for the other person to accept.
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceivedInvitation'
+          description: The other person's invitation was accepted. You are friends
+            now.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationRequestValidationError'
+          description: The data is invalid. Messages per field, ready to show under
+            the inputs.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetail'
+          description: Not logged in, the CSRF check failed, or the user is a guest.
+            Guests are temporary and can't send invitations.
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetail'
+          description: Too many requests. Try again later.
+  /api/v1/friends/invitations/{invitation_id}/:
+    delete:
+      operationId: friends_invitations_destroy
+      description: |-
+        Decline an invitation the logged-in user received, or withdraw one they sent. The invitation is deleted, so either person can invite again later.
+
+        Needs the `X-CSRFToken` header (see `auth/csrf/`).
+      parameters:
+      - in: path
+        name: invitation_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - friends
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: Declined or withdrawn.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetail'
+          description: Not logged in, or the CSRF check failed.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetail'
+          description: 'No waiting invitation with this ID between the logged-in user
+            and someone else: it never existed, was already answered, or is someone
+            else''s.'
+  /api/v1/friends/invitations/{invitation_id}/accept/:
+    post:
+      operationId: friends_invitations_accept_create
+      description: |-
+        Accept an invitation the logged-in user received. Both see each other from now on.
+
+        Needs the `X-CSRFToken` header (see `auth/csrf/`).
+      parameters:
+      - in: path
+        name: invitation_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - friends
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceivedInvitation'
+          description: Accepted. You are friends now.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetail'
+          description: Not logged in, or the CSRF check failed.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetail'
+          description: 'No waiting invitation with this ID was sent to the logged-in
+            user: it never existed, was withdrawn, was already accepted, or is someone
+            else''s.'
+  /api/v1/friends/invitations/received/:
+    get:
+      operationId: friends_invitations_received_list
+      description: Invitations other people sent to the logged-in user that wait for
+        an answer, newest first. `person` is the one who sent it.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: Eine Seitenzahl in der paginierten Ergebnismenge.
+        schema:
+          type: integer
+      tags:
+      - friends
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedReceivedInvitationList'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetail'
+          description: Not logged in.
+  /api/v1/friends/invitations/sent/:
+    get:
+      operationId: friends_invitations_sent_list
+      description: Invitations the logged-in user sent that wait for an answer, newest
+        first. `person` is the invited person.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: Eine Seitenzahl in der paginierten Ergebnismenge.
+        schema:
+          type: integer
+      tags:
+      - friends
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedSentInvitationList'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetail'
+          description: Not logged in.
   /api/v1/me/:
     get:
       operationId: me_retrieve
@@ -655,6 +908,30 @@ components:
           type: string
       required:
       - detail
+    InvitationRequestRequest:
+      type: object
+      description: 'The email of the person to invite: their login email or their
+        Google email.'
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+          maxLength: 254
+      required:
+      - email
+    InvitationRequestValidationError:
+      type: object
+      description: 'Field errors: one or more German messages per invalid field (InvitationRequest).'
+      properties:
+        email:
+          type: array
+          items:
+            type: string
+        non_field_errors:
+          type: array
+          items:
+            type: string
     LoginError:
       oneOf:
       - $ref: '#/components/schemas/LoginValidationError'
@@ -690,6 +967,75 @@ components:
           type: array
           items:
             type: string
+    PaginatedPublicProfileList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicProfile'
+    PaginatedReceivedInvitationList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReceivedInvitation'
+    PaginatedSentInvitationList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/SentInvitation'
     PasswordResetError:
       oneOf:
       - $ref: '#/components/schemas/PasswordResetValidationError'
@@ -825,6 +1171,78 @@ components:
           type: array
           items:
             type: string
+    PublicProfile:
+      type: object
+      description: 'What other users see of a user: name and avatar.'
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        full_name:
+          type: string
+          readOnly: true
+        avatar:
+          type: string
+          format: uri
+          nullable: true
+          readOnly: true
+          description: 'Address of the profile picture: the uploaded avatar, or the
+            Google profile picture for accounts linked to Google. `null` when a `default_avatar`
+            is shown instead.'
+        default_avatar:
+          readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/DefaultAvatarEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+      required:
+      - avatar
+      - default_avatar
+      - full_name
+      - id
+    ReceivedInvitation:
+      type: object
+      description: An invitation the logged-in user received. `person` is the one
+        who sent it.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        person:
+          allOf:
+          - $ref: '#/components/schemas/PublicProfile'
+          readOnly: true
+        accepted_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          description: When the invitee accepted, empty while the invitation is pending.
+      required:
+      - accepted_at
+      - id
+      - person
+    SentInvitation:
+      type: object
+      description: An invitation the logged-in user sent. `person` is the invited
+        person.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        person:
+          allOf:
+          - $ref: '#/components/schemas/PublicProfile'
+          readOnly: true
+        accepted_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          description: When the invitee accepted, empty while the invitation is pending.
+      required:
+      - accepted_at
+      - id
+      - person
     SignUpDetailsRequest:
       type: object
       description: |-
@@ -946,6 +1364,7 @@ components:
             type: string
     User:
       type: object
+      description: The logged-in user's own account.
       properties:
         id:
           type: integer

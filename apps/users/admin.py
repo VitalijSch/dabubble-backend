@@ -18,9 +18,10 @@ class UserAdmin(BaseUserAdmin[User]):
         "is_staff",
         "is_active",
         "is_guest",
+        "is_demo",
         "email_verified_at",
     )
-    list_filter = ("is_staff", "is_superuser", "is_active", "is_guest", "groups")
+    list_filter = ("is_staff", "is_superuser", "is_active", "is_guest", "is_demo", "groups")
     search_fields = ("email", "google_email", "full_name")
 
     fieldsets = (
@@ -32,6 +33,7 @@ class UserAdmin(BaseUserAdmin[User]):
                 "fields": (
                     "is_active",
                     "is_guest",
+                    "is_demo",
                     "is_staff",
                     "is_superuser",
                     "groups",
