@@ -1,4 +1,5 @@
 from django.db.models import F
+from django.utils import timezone
 
 from apps.friends.models import Friendship
 from apps.users.models import User
@@ -22,10 +23,14 @@ class AlreadyInvitedError(Exception):
     pass
 
 
-def invite_friend(inviter: User, email: str) -> Friendship:
-    invitee = account_to_invite(email)
-    check_can_invite(inviter, invitee)
-    return Friendship.objects.create(inviter=inviter, invitee=invitee)
+def send_or_accept_invitation(user: User, email: str) -> Friendship:
+    other = account_to_invite(email)
+    check_can_invite(user, other)
+    invitation_from_other = Friendship.objects.filter(inviter=other, invitee=user).first()
+    if invitation_from_other is None:
+        return Friendship.objects.create(inviter=user, invitee=other)
+    accept(invitation_from_other)
+    return invitation_from_other
 
 
 def account_to_invite(email: str) -> User:
@@ -43,3 +48,8 @@ def check_can_invite(inviter: User, invitee: User) -> None:
         raise AlreadyFriendsError
     if Friendship.objects.filter(inviter=inviter, invitee=invitee).exists():
         raise AlreadyInvitedError
+
+
+def accept(invitation: Friendship) -> None:
+    invitation.accepted_at = timezone.now()
+    invitation.save(update_fields=["accepted_at", "updated_at"])
