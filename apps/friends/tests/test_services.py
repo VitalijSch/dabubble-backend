@@ -1,7 +1,7 @@
 import pytest
 
-from apps.friends.services import invite_friend
-from apps.users.tests.factories import GoogleUserFactory, UserFactory
+from apps.friends.services import InvitingYourselfError, NoAccountToInviteError, invite_friend
+from apps.users.tests.factories import GoogleUserFactory, GuestFactory, UserFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -41,3 +41,51 @@ def test_new_invitation_waits_for_the_invitee_to_accept() -> None:
     invitation = invite_friend(ada, "grace@example.com")
 
     assert invitation.accepted_at is None
+
+
+def test_inviting_an_email_without_an_account_fails() -> None:
+    ada = UserFactory.create()
+
+    with pytest.raises(NoAccountToInviteError):
+        invite_friend(ada, "nobody@example.com")
+
+
+def test_inviting_a_guest_fails() -> None:
+    ada = UserFactory.create()
+    guest = GuestFactory.create()
+
+    with pytest.raises(NoAccountToInviteError):
+        invite_friend(ada, guest.contact_email)
+
+
+def test_inviting_a_deactivated_account_fails() -> None:
+    ada = UserFactory.create()
+    grace = UserFactory.create(is_active=False)
+
+    with pytest.raises(NoAccountToInviteError):
+        invite_friend(ada, grace.contact_email)
+
+
+def test_inviting_an_unfinished_sign_up_fails() -> None:
+    ada = UserFactory.create()
+    grace = UserFactory.create(is_active=False, email_verified_at=None)
+
+    with pytest.raises(NoAccountToInviteError):
+        invite_friend(ada, grace.contact_email)
+
+
+def test_user_cannot_invite_themselves() -> None:
+    ada = UserFactory.create(email="ada@example.com")
+
+    with pytest.raises(InvitingYourselfError):
+        invite_friend(ada, "ada@example.com")
+
+
+def test_shared_address_invitation_goes_to_the_email_account() -> None:
+    ada = UserFactory.create()
+    GoogleUserFactory.create(google_email="grace@example.com")
+    grace = UserFactory.create(email="grace@example.com")
+
+    invitation = invite_friend(ada, "grace@example.com")
+
+    assert invitation.invitee == grace
