@@ -946,6 +946,7 @@ components:
             type: string
     User:
       type: object
+      description: The logged-in user's own account.
       properties:
         id:
           type: integer

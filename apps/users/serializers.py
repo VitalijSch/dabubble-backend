@@ -36,7 +36,37 @@ def check_avatar_size(avatar: File[bytes]) -> None:
 AVATAR_RULES = (FileExtensionValidator(AVATAR_EXTENSIONS), check_avatar_size)
 
 
-class UserSerializer(serializers.ModelSerializer[User]):
+class PublicProfileSerializer(serializers.ModelSerializer[User]):
+    __doc__ = "What other users see of a user: name and avatar."
+
+    default_avatar = serializers.ChoiceField(
+        choices=DefaultAvatar.choices, allow_blank=True, read_only=True
+    )
+
+    class Meta:
+        model = User
+        fields: tuple[str, ...] = ("id", "full_name", "avatar", "default_avatar")
+        read_only_fields: tuple[str, ...] = fields
+        extra_kwargs: ClassVar[dict[str, dict[str, str]]] = {
+            "avatar": {
+                "help_text": (
+                    "Address of the profile picture: the uploaded avatar, or the Google profile "
+                    "picture for accounts linked to Google. `null` when a `default_avatar` is "
+                    "shown instead."
+                )
+            }
+        }
+
+    def to_representation(self, instance: User) -> dict[str, object]:
+        shown: dict[str, object] = super().to_representation(instance)
+        if instance.google_picture_url:
+            shown["avatar"] = instance.google_picture_url
+        return shown
+
+
+class UserSerializer(PublicProfileSerializer):
+    __doc__ = "The logged-in user's own account."
+
     email = serializers.EmailField(
         source="contact_email",
         read_only=True,
@@ -44,9 +74,6 @@ class UserSerializer(serializers.ModelSerializer[User]):
             "The login email of an account with a password, or the Google email of a Google "
             "account. An email account and a Google account can have the same email."
         ),
-    )
-    default_avatar = serializers.ChoiceField(
-        choices=DefaultAvatar.choices, allow_blank=True, read_only=True
     )
     pending_email = serializers.EmailField(
         read_only=True,
@@ -64,8 +91,7 @@ class UserSerializer(serializers.ModelSerializer[User]):
         ),
     )
 
-    class Meta:
-        model = User
+    class Meta(PublicProfileSerializer.Meta):
         fields = (
             "id",
             "email",
@@ -78,21 +104,6 @@ class UserSerializer(serializers.ModelSerializer[User]):
             "pending_email",
         )
         read_only_fields = ("id", "avatar", "default_avatar", "date_joined", "is_guest")
-        extra_kwargs: ClassVar[dict[str, dict[str, str]]] = {
-            "avatar": {
-                "help_text": (
-                    "Address of the profile picture: the uploaded avatar, or the Google profile "
-                    "picture for accounts linked to Google. `null` when a `default_avatar` is "
-                    "shown instead."
-                )
-            }
-        }
-
-    def to_representation(self, instance: User) -> dict[str, object]:
-        shown: dict[str, object] = super().to_representation(instance)
-        if instance.google_picture_url:
-            shown["avatar"] = instance.google_picture_url
-        return shown
 
 
 class SignUpDetailsSerializer(serializers.Serializer[dict[str, object]]):
