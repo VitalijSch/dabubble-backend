@@ -33,3 +33,8 @@ def people_in(answer: ApiAnswer) -> list[int]:
 def accept_invitation(browser: APIClient, invitation_id: int) -> ApiAnswer:
     url = reverse("friends:accept-invitation", kwargs={"invitation_id": invitation_id})
     return browser.post(url)
+
+
+def decline_or_withdraw(browser: APIClient, invitation_id: int) -> ApiAnswer:
+    url = reverse("friends:invitation", kwargs={"invitation_id": invitation_id})
+    return browser.delete(url)

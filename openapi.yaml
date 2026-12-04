@@ -461,6 +461,40 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorDetail'
           description: Too many requests. Try again later.
+  /api/v1/friends/invitations/{invitation_id}/:
+    delete:
+      operationId: friends_invitations_destroy
+      description: |-
+        Decline an invitation the logged-in user received, or withdraw one they sent. The invitation is deleted, so either person can invite again later.
+
+        Needs the `X-CSRFToken` header (see `auth/csrf/`).
+      parameters:
+      - in: path
+        name: invitation_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - friends
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: Declined or withdrawn.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetail'
+          description: Not logged in, or the CSRF check failed.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetail'
+          description: 'No waiting invitation with this ID between the logged-in user
+            and someone else: it never existed, was already answered, or is someone
+            else''s.'
   /api/v1/friends/invitations/{invitation_id}/accept/:
     post:
       operationId: friends_invitations_accept_create

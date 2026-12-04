@@ -31,6 +31,7 @@ REFUSAL_REASONS: dict[type[services.InvitationRefusedError], str] = {
 
 GUESTS_CANNOT_INVITE = "Gäste können keine Freunde einladen."
 INVITATION_NOT_FOUND = "Diese Einladung gibt es nicht mehr oder sie ist nicht an dich."
+NOT_YOUR_INVITATION = "Diese Einladung gibt es nicht mehr oder sie gehört nicht zu dir."
 
 NOT_ALLOWED_TO_INVITE = OpenApiResponse(
     response=ErrorDetailSerializer,
@@ -163,3 +164,35 @@ def accept_or_explain(user: User, invitation_id: int) -> Friendship:
         return services.accept_invitation(user, invitation_id)
     except services.InvitationNotFoundError as error:
         raise exceptions.NotFound(INVITATION_NOT_FOUND) from error
+
+
+class InvitationView(APIView):
+    @extend_schema(
+        description=(
+            "Decline an invitation the logged-in user received, or withdraw one they sent. "
+            "The invitation is deleted, so either person can invite again later.\n"
+            "\n"
+            "Needs the `X-CSRFToken` header (see `auth/csrf/`)."
+        ),
+        responses={
+            204: OpenApiResponse(description="Declined or withdrawn."),
+            403: NOT_LOGGED_IN_OR_CSRF_CHECK_FAILED,
+            404: OpenApiResponse(
+                response=ErrorDetailSerializer,
+                description=(
+                    "No waiting invitation with this ID between the logged-in user and someone "
+                    "else: it never existed, was already answered, or is someone else's."
+                ),
+            ),
+        },
+    )
+    def delete(self, request: Request, invitation_id: int) -> Response:
+        decline_or_withdraw_or_explain(logged_in_user(request), invitation_id)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+def decline_or_withdraw_or_explain(user: User, invitation_id: int) -> None:
+    try:
+        services.decline_or_withdraw_invitation(user, invitation_id)
+    except services.InvitationNotFoundError as error:
+        raise exceptions.NotFound(NOT_YOUR_INVITATION) from error
