@@ -4,7 +4,7 @@ import pytest
 from rest_framework.test import APIClient
 from rest_framework.throttling import ScopedRateThrottle
 
-from apps.users.tests.factories import UserFactory
+from apps.users.tests.factories import GuestFactory, UserFactory
 from apps.users.tests.profile import logged_in_as
 
 from .factories import FriendshipFactory, InvitationFactory
@@ -88,6 +88,15 @@ def test_visitor_who_is_not_logged_in_cannot_invite() -> None:
     answer = send_invitation(APIClient())
 
     assert answer.status_code == HTTPStatus.FORBIDDEN
+
+
+def test_guest_is_forbidden_to_invite() -> None:
+    UserFactory.create(email=GRACE_EMAIL)
+
+    answer = send_invitation(logged_in_as(GuestFactory.create()))
+
+    assert answer.status_code == HTTPStatus.FORBIDDEN
+    assert answer.json()["detail"] == "Gäste können keine Freunde einladen."
 
 
 def test_sending_invitations_is_rate_limited_per_user(monkeypatch: pytest.MonkeyPatch) -> None:

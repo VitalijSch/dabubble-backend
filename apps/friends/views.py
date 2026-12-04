@@ -1,5 +1,5 @@
 from drf_spectacular.utils import OpenApiResponse, extend_schema
-from rest_framework import serializers, status
+from rest_framework import exceptions, serializers, status
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -23,9 +23,14 @@ REFUSAL_REASONS: dict[type[services.InvitationRefusedError], str] = {
     services.AlreadyInvitedError: "Du hast diese Person bereits eingeladen.",
 }
 
-NOT_LOGGED_IN_OR_CSRF_CHECK_FAILED = OpenApiResponse(
+GUESTS_CANNOT_INVITE = "Gäste können keine Freunde einladen."
+
+NOT_ALLOWED_TO_INVITE = OpenApiResponse(
     response=ErrorDetailSerializer,
-    description="Not logged in, or the CSRF check failed.",
+    description=(
+        "Not logged in, the CSRF check failed, or the user is a guest. Guests are temporary "
+        "and can't send invitations."
+    ),
 )
 
 
@@ -56,7 +61,7 @@ class InvitationsView(APIView):
                 description="The other person's invitation was accepted. You are friends now.",
             ),
             400: validation_error_response(InvitationRequestSerializer),
-            403: NOT_LOGGED_IN_OR_CSRF_CHECK_FAILED,
+            403: NOT_ALLOWED_TO_INVITE,
             429: RATE_LIMITED,
         },
     )
@@ -71,6 +76,8 @@ class InvitationsView(APIView):
 def send_or_accept_or_explain(user: User, email: str) -> Friendship:
     try:
         return services.send_or_accept_invitation(user, email)
+    except services.GuestsCannotInviteError as error:
+        raise exceptions.PermissionDenied(GUESTS_CANNOT_INVITE) from error
     except services.InvitationRefusedError as error:
         raise serializers.ValidationError({"email": [REFUSAL_REASONS[type(error)]]}) from error
 

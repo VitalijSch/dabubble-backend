@@ -11,6 +11,10 @@ from apps.users.models import User
 EMAIL_ACCOUNTS_FIRST = F("email").asc(nulls_last=True)
 
 
+class GuestsCannotInviteError(Exception):
+    pass
+
+
 class InvitationRefusedError(Exception):
     pass
 
@@ -32,6 +36,8 @@ class AlreadyInvitedError(InvitationRefusedError):
 
 
 def send_or_accept_invitation(user: User, email: str) -> Friendship:
+    if user.is_guest:
+        raise GuestsCannotInviteError
     other = account_to_invite(email)
     with one_change_per_pair_at_a_time(user, other):
         check_can_invite(user, other)

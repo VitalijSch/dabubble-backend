@@ -6,6 +6,7 @@ from apps.friends.models import Friendship
 from apps.friends.services import (
     AlreadyFriendsError,
     AlreadyInvitedError,
+    GuestsCannotInviteError,
     InvitingYourselfError,
     NoAccountToInviteError,
     send_or_accept_invitation,
@@ -162,3 +163,11 @@ def test_sending_an_invitation_locks_both_users_so_crossing_invitations_wait() -
 
 def is_lock_on_users(sql: str) -> bool:
     return '"users_user"' in sql and sql.endswith("FOR UPDATE")
+
+
+def test_guest_cannot_send_an_invitation() -> None:
+    guest = GuestFactory.create()
+    UserFactory.create(email="grace@example.com")
+
+    with pytest.raises(GuestsCannotInviteError):
+        send_or_accept_invitation(guest, "grace@example.com")

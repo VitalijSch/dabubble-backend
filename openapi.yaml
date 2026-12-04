@@ -453,7 +453,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorDetail'
-          description: Not logged in, or the CSRF check failed.
+          description: Not logged in, the CSRF check failed, or the user is a guest.
+            Guests are temporary and can't send invitations.
         '429':
           content:
             application/json:
