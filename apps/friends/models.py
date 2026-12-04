@@ -20,6 +20,9 @@ class FriendshipQuerySet(models.QuerySet["Friendship"]):
     def accepted(self) -> Self:
         return self.filter(accepted_at__isnull=False)
 
+    def pending(self) -> Self:
+        return self.filter(accepted_at__isnull=True)
+
 
 class Friendship(TimeStampedModel):
     inviter = models.ForeignKey(
