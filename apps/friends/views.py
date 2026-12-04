@@ -1,12 +1,18 @@
+from django.db import models
 from drf_spectacular.utils import OpenApiResponse, extend_schema
-from rest_framework import exceptions, serializers, status
+from rest_framework import exceptions, generics, serializers, status
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from apps.core.openapi import RATE_LIMITED, ErrorDetailSerializer, validation_error_response
-from apps.friends import services
+from apps.core.openapi import (
+    NOT_LOGGED_IN,
+    RATE_LIMITED,
+    ErrorDetailSerializer,
+    validation_error_response,
+)
+from apps.friends import selectors, services
 from apps.friends.models import Friendship
 from apps.friends.serializers import (
     InvitationRequestSerializer,
@@ -88,3 +94,31 @@ def answer_with(friendship: Friendship, request: Request) -> Response:
         sent = SentInvitationSerializer(friendship, context=context)
         return Response(sent.data, status=status.HTTP_201_CREATED)
     return Response(ReceivedInvitationSerializer(friendship, context=context).data)
+
+
+@extend_schema(
+    description=(
+        "Invitations other people sent to the logged-in user that wait for an answer, "
+        "newest first. `person` is the one who sent it."
+    ),
+    responses={200: ReceivedInvitationSerializer(many=True), 403: NOT_LOGGED_IN},
+)
+class ReceivedInvitationsView(generics.ListAPIView[Friendship]):
+    serializer_class = ReceivedInvitationSerializer
+
+    def get_queryset(self) -> models.QuerySet[Friendship]:
+        return selectors.received_invitations(logged_in_user(self.request))
+
+
+@extend_schema(
+    description=(
+        "Invitations the logged-in user sent that wait for an answer, newest first. "
+        "`person` is the invited person."
+    ),
+    responses={200: SentInvitationSerializer(many=True), 403: NOT_LOGGED_IN},
+)
+class SentInvitationsView(generics.ListAPIView[Friendship]):
+    serializer_class = SentInvitationSerializer
+
+    def get_queryset(self) -> models.QuerySet[Friendship]:
+        return selectors.sent_invitations(logged_in_user(self.request))

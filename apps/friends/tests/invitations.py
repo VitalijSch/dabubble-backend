@@ -16,3 +16,15 @@ def send_invitation(browser: APIClient, email: str = GRACE_EMAIL) -> ApiAnswer:
 def email_errors_of(answer: ApiAnswer) -> list[str]:
     errors: list[str] = answer.json()["email"]
     return errors
+
+
+def received_invitations_of(browser: APIClient) -> ApiAnswer:
+    return browser.get(reverse("friends:received-invitations"))
+
+
+def sent_invitations_of(browser: APIClient) -> ApiAnswer:
+    return browser.get(reverse("friends:sent-invitations"))
+
+
+def people_in(answer: ApiAnswer) -> list[int]:
+    return [invitation["person"]["id"] for invitation in answer.json()["results"]]
