@@ -1,7 +1,15 @@
 import pytest
 
-from apps.friends.services import InvitingYourselfError, NoAccountToInviteError, invite_friend
+from apps.friends.services import (
+    AlreadyFriendsError,
+    AlreadyInvitedError,
+    InvitingYourselfError,
+    NoAccountToInviteError,
+    invite_friend,
+)
 from apps.users.tests.factories import GoogleUserFactory, GuestFactory, UserFactory
+
+from .factories import FriendshipFactory, InvitationFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -89,3 +97,30 @@ def test_shared_address_invitation_goes_to_the_email_account() -> None:
     invitation = invite_friend(ada, "grace@example.com")
 
     assert invitation.invitee == grace
+
+
+def test_inviting_the_same_person_twice_fails() -> None:
+    ada = UserFactory.create()
+    grace = UserFactory.create(email="grace@example.com")
+    InvitationFactory.create(inviter=ada, invitee=grace)
+
+    with pytest.raises(AlreadyInvitedError):
+        invite_friend(ada, "grace@example.com")
+
+
+def test_inviting_a_friend_fails() -> None:
+    ada = UserFactory.create()
+    grace = UserFactory.create(email="grace@example.com")
+    FriendshipFactory.create(inviter=ada, invitee=grace)
+
+    with pytest.raises(AlreadyFriendsError):
+        invite_friend(ada, "grace@example.com")
+
+
+def test_inviting_a_friend_who_sent_the_first_invitation_fails() -> None:
+    ada = UserFactory.create()
+    grace = UserFactory.create(email="grace@example.com")
+    FriendshipFactory.create(inviter=grace, invitee=ada)
+
+    with pytest.raises(AlreadyFriendsError):
+        invite_friend(ada, "grace@example.com")

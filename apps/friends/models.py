@@ -1,13 +1,24 @@
-from typing import ClassVar
+from typing import ClassVar, Self
 
 from django.conf import settings
 from django.db import models
 from django.db.models.functions import Greatest, Least
 
 from apps.core.models import TimeStampedModel
+from apps.users.models import User
 
 NOT_WITH_YOURSELF = "A user cannot be friends with themselves."
 ONE_FRIENDSHIP_PER_PAIR = "These two users already have a friendship or an invitation."
+
+
+class FriendshipQuerySet(models.QuerySet["Friendship"]):
+    def between(self, one: User, other: User) -> Self:
+        return self.filter(
+            models.Q(inviter=one, invitee=other) | models.Q(inviter=other, invitee=one)
+        )
+
+    def accepted(self) -> Self:
+        return self.filter(accepted_at__isnull=False)
 
 
 class Friendship(TimeStampedModel):
@@ -27,6 +38,8 @@ class Friendship(TimeStampedModel):
         blank=True,
         help_text="When the invitee accepted, empty while the invitation is pending.",
     )
+
+    objects = FriendshipQuerySet.as_manager()
 
     class Meta:
         constraints: ClassVar[list[models.BaseConstraint]] = [

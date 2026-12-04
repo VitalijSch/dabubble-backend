@@ -14,10 +14,17 @@ class InvitingYourselfError(Exception):
     pass
 
 
+class AlreadyFriendsError(Exception):
+    pass
+
+
+class AlreadyInvitedError(Exception):
+    pass
+
+
 def invite_friend(inviter: User, email: str) -> Friendship:
     invitee = account_to_invite(email)
-    if invitee == inviter:
-        raise InvitingYourselfError
+    check_can_invite(inviter, invitee)
     return Friendship.objects.create(inviter=inviter, invitee=invitee)
 
 
@@ -27,3 +34,12 @@ def account_to_invite(email: str) -> User:
     if account is None:
         raise NoAccountToInviteError
     return account
+
+
+def check_can_invite(inviter: User, invitee: User) -> None:
+    if invitee == inviter:
+        raise InvitingYourselfError
+    if Friendship.objects.between(inviter, invitee).accepted().exists():
+        raise AlreadyFriendsError
+    if Friendship.objects.filter(inviter=inviter, invitee=invitee).exists():
+        raise AlreadyInvitedError

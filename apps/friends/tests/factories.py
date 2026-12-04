@@ -1,4 +1,5 @@
-from factory.declarations import SubFactory
+from django.utils import timezone
+from factory.declarations import LazyFunction, SubFactory
 from factory.django import DjangoModelFactory
 
 from apps.friends.models import Friendship
@@ -11,3 +12,7 @@ class InvitationFactory(DjangoModelFactory[Friendship]):
 
     inviter = SubFactory(UserFactory)
     invitee = SubFactory(UserFactory)
+
+
+class FriendshipFactory(InvitationFactory):
+    accepted_at = LazyFunction(timezone.now)
