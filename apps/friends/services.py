@@ -100,3 +100,23 @@ def waiting_invitation(invitee: User, invitation_id: int) -> Friendship:
     if invitation is None:
         raise InvitationNotFoundError
     return invitation
+
+
+def decline_or_withdraw_invitation(user: User, invitation_id: int) -> None:
+    other = other_person_in(waiting_invitation_involving(user, invitation_id), user)
+    with one_change_per_pair_at_a_time(user, other):
+        waiting_invitation_involving(user, invitation_id).delete()
+
+
+def waiting_invitation_involving(user: User, invitation_id: int) -> Friendship:
+    waiting = Friendship.objects.filter(pk=invitation_id).involving(user).pending()
+    invitation = waiting.select_related("inviter", "invitee").first()
+    if invitation is None:
+        raise InvitationNotFoundError
+    return invitation
+
+
+def other_person_in(invitation: Friendship, user: User) -> User:
+    if invitation.inviter == user:
+        return invitation.invitee
+    return invitation.inviter

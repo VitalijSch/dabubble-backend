@@ -17,6 +17,9 @@ class FriendshipQuerySet(models.QuerySet["Friendship"]):
             models.Q(inviter=one, invitee=other) | models.Q(inviter=other, invitee=one)
         )
 
+    def involving(self, user: User) -> Self:
+        return self.filter(models.Q(inviter=user) | models.Q(invitee=user))
+
     def accepted(self) -> Self:
         return self.filter(accepted_at__isnull=False)
 
