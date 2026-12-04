@@ -1,4 +1,6 @@
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 
 from apps.friends.models import Friendship
 from apps.friends.services import (
@@ -146,3 +148,17 @@ def test_inviting_someone_who_invited_you_creates_no_second_invitation() -> None
     send_or_accept_invitation(ada, "grace@example.com")
 
     assert Friendship.objects.count() == 1
+
+
+def test_sending_an_invitation_locks_both_users_so_crossing_invitations_wait() -> None:
+    ada = UserFactory.create()
+    UserFactory.create(email="grace@example.com")
+
+    with CaptureQueriesContext(connection) as queries:
+        send_or_accept_invitation(ada, "grace@example.com")
+
+    assert any(is_lock_on_users(query["sql"]) for query in queries.captured_queries)
+
+
+def is_lock_on_users(sql: str) -> bool:
+    return '"users_user"' in sql and sql.endswith("FOR UPDATE")

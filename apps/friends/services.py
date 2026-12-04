@@ -1,3 +1,7 @@
+from collections.abc import Iterator
+from contextlib import contextmanager
+
+from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
@@ -25,12 +29,13 @@ class AlreadyInvitedError(Exception):
 
 def send_or_accept_invitation(user: User, email: str) -> Friendship:
     other = account_to_invite(email)
-    check_can_invite(user, other)
-    invitation_from_other = Friendship.objects.filter(inviter=other, invitee=user).first()
-    if invitation_from_other is None:
-        return Friendship.objects.create(inviter=user, invitee=other)
-    accept(invitation_from_other)
-    return invitation_from_other
+    with one_change_per_pair_at_a_time(user, other):
+        check_can_invite(user, other)
+        invitation_from_other = Friendship.objects.filter(inviter=other, invitee=user).first()
+        if invitation_from_other is None:
+            return Friendship.objects.create(inviter=user, invitee=other)
+        accept(invitation_from_other)
+        return invitation_from_other
 
 
 def account_to_invite(email: str) -> User:
@@ -39,6 +44,18 @@ def account_to_invite(email: str) -> User:
     if account is None:
         raise NoAccountToInviteError
     return account
+
+
+@contextmanager
+def one_change_per_pair_at_a_time(one: User, other: User) -> Iterator[None]:
+    with transaction.atomic():
+        lock_rows_of(one, other)
+        yield
+
+
+def lock_rows_of(one: User, other: User) -> None:
+    pair = User.objects.select_for_update().filter(pk__in=[one.pk, other.pk])
+    list(pair.order_by("pk"))
 
 
 def check_can_invite(inviter: User, invitee: User) -> None:
