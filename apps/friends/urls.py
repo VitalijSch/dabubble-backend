@@ -1,6 +1,11 @@
 from django.urls import path
 
-from .views import InvitationsView, ReceivedInvitationsView, SentInvitationsView
+from .views import (
+    AcceptInvitationView,
+    InvitationsView,
+    ReceivedInvitationsView,
+    SentInvitationsView,
+)
 
 app_name = "friends"
 
@@ -12,4 +17,9 @@ urlpatterns = [
         name="received-invitations",
     ),
     path("friends/invitations/sent/", SentInvitationsView.as_view(), name="sent-invitations"),
+    path(
+        "friends/invitations/<int:invitation_id>/accept/",
+        AcceptInvitationView.as_view(),
+        name="accept-invitation",
+    ),
 ]

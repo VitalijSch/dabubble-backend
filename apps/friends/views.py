@@ -30,6 +30,7 @@ REFUSAL_REASONS: dict[type[services.InvitationRefusedError], str] = {
 }
 
 GUESTS_CANNOT_INVITE = "Gäste können keine Freunde einladen."
+INVITATION_NOT_FOUND = "Diese Einladung gibt es nicht mehr oder sie ist nicht an dich."
 
 NOT_ALLOWED_TO_INVITE = OpenApiResponse(
     response=ErrorDetailSerializer,
@@ -37,6 +38,11 @@ NOT_ALLOWED_TO_INVITE = OpenApiResponse(
         "Not logged in, the CSRF check failed, or the user is a guest. Guests are temporary "
         "and can't send invitations."
     ),
+)
+
+NOT_LOGGED_IN_OR_CSRF_CHECK_FAILED = OpenApiResponse(
+    response=ErrorDetailSerializer,
+    description="Not logged in, or the CSRF check failed.",
 )
 
 
@@ -122,3 +128,38 @@ class SentInvitationsView(generics.ListAPIView[Friendship]):
 
     def get_queryset(self) -> models.QuerySet[Friendship]:
         return selectors.sent_invitations(logged_in_user(self.request))
+
+
+class AcceptInvitationView(APIView):
+    @extend_schema(
+        description=(
+            "Accept an invitation the logged-in user received. Both see each other from now on.\n"
+            "\n"
+            "Needs the `X-CSRFToken` header (see `auth/csrf/`)."
+        ),
+        request=None,
+        responses={
+            200: OpenApiResponse(
+                response=ReceivedInvitationSerializer,
+                description="Accepted. You are friends now.",
+            ),
+            403: NOT_LOGGED_IN_OR_CSRF_CHECK_FAILED,
+            404: OpenApiResponse(
+                response=ErrorDetailSerializer,
+                description=(
+                    "No waiting invitation with this ID was sent to the logged-in user: it never "
+                    "existed, was withdrawn, was already accepted, or is someone else's."
+                ),
+            ),
+        },
+    )
+    def post(self, request: Request, invitation_id: int) -> Response:
+        invitation = accept_or_explain(logged_in_user(request), invitation_id)
+        return Response(ReceivedInvitationSerializer(invitation, context={"request": request}).data)
+
+
+def accept_or_explain(user: User, invitation_id: int) -> Friendship:
+    try:
+        return services.accept_invitation(user, invitation_id)
+    except services.InvitationNotFoundError as error:
+        raise exceptions.NotFound(INVITATION_NOT_FOUND) from error

@@ -28,3 +28,8 @@ def sent_invitations_of(browser: APIClient) -> ApiAnswer:
 
 def people_in(answer: ApiAnswer) -> list[int]:
     return [invitation["person"]["id"] for invitation in answer.json()["results"]]
+
+
+def accept_invitation(browser: APIClient, invitation_id: int) -> ApiAnswer:
+    url = reverse("friends:accept-invitation", kwargs={"invitation_id": invitation_id})
+    return browser.post(url)
