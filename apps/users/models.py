@@ -149,6 +149,11 @@ class User(AbstractBaseUser, PermissionsMixin):
         default=False,
         help_text="Temporary account from the guest login, deleted after GUEST_ACCOUNT_LIFETIME.",
     )
+    is_demo = models.BooleanField(
+        "demo user",
+        default=False,
+        help_text="Made-up person every new guest is friends with. Nobody can log in as one.",
+    )
     google_sub = models.CharField(
         "Google account ID",
         max_length=GOOGLE_SUB_MAX_LENGTH,

@@ -35,6 +35,7 @@ DABubble shows other people in many places: a user list, the direct-message pick
 ### Guests see demo users
 
 - **Demo users are real accounts with `is_demo = True`**, created by a management command. A new guest becomes friends with all of them, so a visitor trying the app (ADR 0003) doesn't start with an empty list.
+- **Demo users have a placeholder email on `demo.invalid` and no usable password**, like guests (ADR 0003): nobody can log in as one or receive their email. Creating them again finds the existing ones, so the command is safe to run on every deploy.
 
 ## Consequences
 
