@@ -35,6 +35,10 @@ class AlreadyInvitedError(InvitationRefusedError):
     pass
 
 
+class InvitationNotFoundError(Exception):
+    pass
+
+
 def send_or_accept_invitation(user: User, email: str) -> Friendship:
     if user.is_guest:
         raise GuestsCannotInviteError
@@ -80,3 +84,19 @@ def check_can_invite(inviter: User, invitee: User) -> None:
 def accept(invitation: Friendship) -> None:
     invitation.accepted_at = timezone.now()
     invitation.save(update_fields=["accepted_at", "updated_at"])
+
+
+def accept_invitation(user: User, invitation_id: int) -> Friendship:
+    inviter = waiting_invitation(user, invitation_id).inviter
+    with one_change_per_pair_at_a_time(user, inviter):
+        invitation = waiting_invitation(user, invitation_id)
+        accept(invitation)
+        return invitation
+
+
+def waiting_invitation(invitee: User, invitation_id: int) -> Friendship:
+    received = Friendship.objects.filter(pk=invitation_id, invitee=invitee).pending()
+    invitation = received.select_related("inviter").first()
+    if invitation is None:
+        raise InvitationNotFoundError
+    return invitation

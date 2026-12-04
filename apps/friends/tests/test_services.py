@@ -14,6 +14,7 @@ from apps.friends.services import (
 from apps.users.tests.factories import GoogleUserFactory, GuestFactory, UserFactory
 
 from .factories import FriendshipFactory, InvitationFactory
+from .locks import is_lock_on_users
 
 pytestmark = pytest.mark.django_db
 
@@ -159,10 +160,6 @@ def test_sending_an_invitation_locks_both_users_so_crossing_invitations_wait() -
         send_or_accept_invitation(ada, "grace@example.com")
 
     assert any(is_lock_on_users(query["sql"]) for query in queries.captured_queries)
-
-
-def is_lock_on_users(sql: str) -> bool:
-    return '"users_user"' in sql and sql.endswith("FOR UPDATE")
 
 
 def test_guest_cannot_send_an_invitation() -> None:
