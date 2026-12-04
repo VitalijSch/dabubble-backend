@@ -6,6 +6,7 @@ from django.db.models import F
 from django.utils import timezone
 
 from apps.friends.models import Friendship
+from apps.friends.selectors import visible_users
 from apps.users.models import User
 
 EMAIL_ACCOUNTS_FIRST = F("email").asc(nulls_last=True)
@@ -36,6 +37,10 @@ class AlreadyInvitedError(InvitationRefusedError):
 
 
 class InvitationNotFoundError(Exception):
+    pass
+
+
+class NotFriendsError(Exception):
     pass
 
 
@@ -120,3 +125,23 @@ def other_person_in(invitation: Friendship, user: User) -> User:
     if invitation.inviter == user:
         return invitation.invitee
     return invitation.inviter
+
+
+def unfriend(user: User, friend_id: int) -> None:
+    friend = friend_of(user, friend_id)
+    with one_change_per_pair_at_a_time(user, friend):
+        friendship_between(user, friend).delete()
+
+
+def friend_of(user: User, friend_id: int) -> User:
+    friend = visible_users(user).filter(pk=friend_id).first()
+    if friend is None:
+        raise NotFriendsError
+    return friend
+
+
+def friendship_between(user: User, friend: User) -> Friendship:
+    friendship = Friendship.objects.between(user, friend).accepted().first()
+    if friendship is None:
+        raise NotFriendsError
+    return friendship
