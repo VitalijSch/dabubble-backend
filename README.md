@@ -96,6 +96,7 @@ static/             project static files
 - **Errors:** `400` returns messages per field, `{"email": ["…"], "non_field_errors": ["…"]}`, or `{"detail": "…"}` when the request was well-formed but refused (for example a wrong password). Other errors (`403` not logged in or CSRF check failed, `429` too many requests) return `{"detail": "…"}`. All messages are German and ready to show.
 - **WebSockets:** connect to `/ws/...`. The session cookie authenticates the user. In production, serve frontend and API under the same site (for example `app.example.com` and `api.example.com`) so the cookie is sent.
 - **Live updates:** after login, open `/ws/notifications/` once per tab. Events like `{"type": "friend_invitation.sent", "invitation_id": 42}` only say what changed: refetch the matching lists on each event and after every reconnect (see [ADR 0008](docs/adr/0008-live-updates-over-websockets.md)).
+- **Online status:** `GET /api/v1/friends/` returns `is_online` for each friend and lists online friends first. Refetch it on `friend.online` and `friend.offline` (see [ADR 0009](docs/adr/0009-online-status.md)).
 
 ## Google login setup
 

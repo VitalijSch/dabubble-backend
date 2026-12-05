@@ -7,6 +7,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from rest_framework.test import APIClient
 
+from apps.presence.services import open_connection
 from apps.users.tests.factories import UserFactory
 from apps.users.tests.profile import logged_in_as
 
@@ -19,6 +20,7 @@ pytestmark = pytest.mark.django_db
 
 FEW_FRIENDS = 1
 MANY_FRIENDS = 5
+GRACES_TAB = "specific.graces-tab"
 
 
 def friends_of(browser: APIClient) -> ApiAnswer:
@@ -34,8 +36,24 @@ def test_friends_list_shows_name_and_avatar_of_each_friend() -> None:
 
     assert answer.status_code == HTTPStatus.OK, answer.json()
     assert answer.json()["results"] == [
-        {"id": grace.pk, "full_name": "Grace Hopper", "avatar": None, "default_avatar": "avatar_1"}
+        {
+            "id": grace.pk,
+            "full_name": "Grace Hopper",
+            "avatar": None,
+            "default_avatar": "avatar_1",
+            "is_online": False,
+        }
     ]
+
+
+def test_friends_list_shows_a_friend_with_an_open_tab_as_online() -> None:
+    ada, grace = UserFactory.create_batch(2)
+    FriendshipFactory.create(inviter=ada, invitee=grace)
+    open_connection(grace, GRACES_TAB)
+
+    answer = friends_of(logged_in_as(ada))
+
+    assert answer.json()["results"][0]["is_online"] is True
 
 
 def test_friends_list_leaves_out_people_whose_invitation_waits() -> None:

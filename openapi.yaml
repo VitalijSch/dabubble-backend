@@ -405,9 +405,10 @@ paths:
   /api/v1/friends/:
     get:
       operationId: friends_list
-      description: 'The logged-in user''s friends, sorted by name: everyone who accepted
-        an invitation from them or whose invitation they accepted. Only these users
-        are visible to them.'
+      description: 'The logged-in user''s friends: everyone who accepted an invitation
+        from them or whose invitation they accepted. Only these users are visible
+        to them. Online friends come first, then offline ones, each group sorted by
+        name.'
       parameters:
       - name: page
         required: false
@@ -424,7 +425,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PaginatedPublicProfileList'
+                $ref: '#/components/schemas/PaginatedFriendList'
           description: ''
         '403':
           content:
@@ -908,6 +909,40 @@ components:
           type: string
       required:
       - detail
+    Friend:
+      type: object
+      description: A friend in the logged-in user's friends list.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        full_name:
+          type: string
+          readOnly: true
+        avatar:
+          type: string
+          format: uri
+          nullable: true
+          readOnly: true
+          description: 'Address of the profile picture: the uploaded avatar, or the
+            Google profile picture for accounts linked to Google. `null` when a `default_avatar`
+            is shown instead.'
+        default_avatar:
+          readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/DefaultAvatarEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        is_online:
+          type: boolean
+          readOnly: true
+          description: Whether the friend has DABubble open right now, in at least
+            one browser tab.
+      required:
+      - avatar
+      - default_avatar
+      - full_name
+      - id
+      - is_online
     InvitationRequestRequest:
       type: object
       description: 'The email of the person to invite: their login email or their
@@ -967,7 +1002,7 @@ components:
           type: array
           items:
             type: string
-    PaginatedPublicProfileList:
+    PaginatedFriendList:
       type: object
       required:
       - count
@@ -989,7 +1024,7 @@ components:
         results:
           type: array
           items:
-            $ref: '#/components/schemas/PublicProfile'
+            $ref: '#/components/schemas/Friend'
     PaginatedReceivedInvitationList:
       type: object
       required:

@@ -28,3 +28,16 @@ class ReceivedInvitationSerializer(InvitationSerializer):
     __doc__ = "An invitation the logged-in user received. `person` is the one who sent it."
 
     person = PublicProfileSerializer(source="inviter", read_only=True)
+
+
+class FriendSerializer(PublicProfileSerializer):
+    __doc__ = "A friend in the logged-in user's friends list."
+
+    is_online = serializers.BooleanField(
+        read_only=True,
+        help_text="Whether the friend has DABubble open right now, in at least one browser tab.",
+    )
+
+    class Meta(PublicProfileSerializer.Meta):
+        fields = (*PublicProfileSerializer.Meta.fields, "is_online")
+        read_only_fields = fields
