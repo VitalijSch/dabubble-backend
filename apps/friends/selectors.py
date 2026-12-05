@@ -1,10 +1,15 @@
 from django.db import models
 
 from apps.friends.models import Friendship
+from apps.presence.selectors import UserWithOnlineStatus, with_online_status
 from apps.users.models import User
 
 NEWEST_FIRST = ("-created_at", "-pk")
 ALPHABETICAL = ("full_name", "pk")
+
+
+def friends_list(viewer: User) -> models.QuerySet[UserWithOnlineStatus]:
+    return with_online_status(visible_users(viewer))
 
 
 def visible_users(viewer: User) -> models.QuerySet[User]:

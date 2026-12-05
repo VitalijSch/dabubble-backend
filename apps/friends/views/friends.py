@@ -11,8 +11,9 @@ from apps.core.openapi import (
     ErrorDetailSerializer,
 )
 from apps.friends import selectors, services
+from apps.friends.serializers import FriendSerializer
+from apps.presence.selectors import UserWithOnlineStatus
 from apps.users.models import User
-from apps.users.serializers import PublicProfileSerializer
 from apps.users.views.me import logged_in_user
 
 NOT_YOUR_FRIEND = "Diese Person ist nicht in deiner Freundesliste."
@@ -23,13 +24,13 @@ NOT_YOUR_FRIEND = "Diese Person ist nicht in deiner Freundesliste."
         "The logged-in user's friends, sorted by name: everyone who accepted an invitation "
         "from them or whose invitation they accepted. Only these users are visible to them."
     ),
-    responses={200: PublicProfileSerializer(many=True), 403: NOT_LOGGED_IN},
+    responses={200: FriendSerializer(many=True), 403: NOT_LOGGED_IN},
 )
 class FriendsView(generics.ListAPIView[User]):
-    serializer_class = PublicProfileSerializer
+    serializer_class = FriendSerializer
 
-    def get_queryset(self) -> models.QuerySet[User]:
-        return selectors.visible_users(logged_in_user(self.request))
+    def get_queryset(self) -> models.QuerySet[UserWithOnlineStatus]:
+        return selectors.friends_list(logged_in_user(self.request))
 
 
 class FriendView(APIView):
