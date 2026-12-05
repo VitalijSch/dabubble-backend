@@ -39,6 +39,14 @@ A user who gets a friend invitation should see their counter change without relo
 
 - **Both people get every event**, the one who acted too, so their other tabs update.
 
+### Friendship events
+
+| Event | Sent when | Sent to |
+|---|---|---|
+| `friendship.ended` | either friend unfriends the other | both, each with `friend_id` set to the other person |
+
+- **`friend_id` instead of the friendship's ID.** The friends list shows people, not friendship rows, so the user ID is what the frontend can act on, for example to close an open direct message with that person.
+
 ### A decline is silent
 
 - **Decline and withdraw send the same `removed` event.** The inviter's sent list loses the invitation, but nothing says it was declined, not even in the browser's developer tools. Being told "X declined you" is awkward for both sides; most social apps don't show it either. The frontend shows no message for `removed`.
@@ -47,5 +55,4 @@ A user who gets a friend invitation should see their counter change without relo
 
 - The frontend opens `ws/notifications/` after login, refetches on each event and after each reconnect, and shows the received-invitations counter from the list.
 - `openapi.yaml` doesn't describe WebSocket events; this ADR is their contract. A new event type is added to the table above.
-- Unfriending sends no event yet. The other person's friend list updates on their next refetch.
 - With Redis as the channel layer, events reach users connected to any server process.

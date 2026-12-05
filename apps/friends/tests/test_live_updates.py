@@ -5,9 +5,11 @@ import pytest
 
 from apps.friends.services import (
     AlreadyInvitedError,
+    NotFriendsError,
     accept_invitation,
     decline_or_withdraw_invitation,
     send_or_accept_invitation,
+    unfriend,
 )
 from apps.notifications.tests.connections import (
     has_waiting_message,
@@ -17,7 +19,7 @@ from apps.notifications.tests.connections import (
 from apps.users.models import User
 from apps.users.tests.factories import UserFactory
 
-from .factories import InvitationFactory
+from .factories import FriendshipFactory, InvitationFactory
 from .invitations import GRACE_EMAIL
 
 pytestmark = pytest.mark.django_db
@@ -27,6 +29,7 @@ type CommitCatcher = Callable[..., AbstractContextManager[list[Callable[[], obje
 SENT = "friend_invitation.sent"
 ACCEPTED = "friend_invitation.accepted"
 REMOVED = "friend_invitation.removed"
+FRIENDSHIP_ENDED = "friendship.ended"
 
 
 def ada_and_grace() -> tuple[User, User]:
@@ -134,3 +137,30 @@ def test_withdrawing_tells_the_invitee_that_the_invitation_was_removed(
     expected = {"type": REMOVED, "invitation_id": invitation_id}
     assert next_event_on(adas_tab) == expected
     assert next_event_on(graces_tab) == expected
+
+
+def test_unfriending_tells_each_person_who_they_are_no_longer_friends_with(
+    django_capture_on_commit_callbacks: CommitCatcher,
+) -> None:
+    ada, grace = ada_and_grace()
+    FriendshipFactory.create(inviter=grace, invitee=ada)
+    adas_tab, graces_tab = open_connection_of(ada.pk), open_connection_of(grace.pk)
+
+    with django_capture_on_commit_callbacks(execute=True):
+        unfriend(ada, grace.pk)
+
+    assert next_event_on(adas_tab) == {"type": FRIENDSHIP_ENDED, "friend_id": grace.pk}
+    assert next_event_on(graces_tab) == {"type": FRIENDSHIP_ENDED, "friend_id": ada.pk}
+
+
+def test_unfriending_someone_who_is_no_friend_announces_nothing(
+    django_capture_on_commit_callbacks: CommitCatcher,
+) -> None:
+    ada, grace = ada_and_grace()
+    InvitationFactory.create(inviter=ada, invitee=grace)
+    graces_tab = open_connection_of(grace.pk)
+
+    with django_capture_on_commit_callbacks(execute=True), pytest.raises(NotFriendsError):
+        unfriend(ada, grace.pk)
+
+    assert not has_waiting_message(graces_tab)
