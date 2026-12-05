@@ -5,6 +5,7 @@ from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
+from apps.friends.live_updates import InvitationChange, tell_both_after_commit
 from apps.friends.models import Friendship
 from apps.friends.selectors import visible_users
 from apps.users.models import User
@@ -52,7 +53,7 @@ def send_or_accept_invitation(user: User, email: str) -> Friendship:
         check_can_invite(user, other)
         invitation_from_other = Friendship.objects.filter(inviter=other, invitee=user).first()
         if invitation_from_other is None:
-            return Friendship.objects.create(inviter=user, invitee=other)
+            return invite(user, other)
         accept(invitation_from_other)
         return invitation_from_other
 
@@ -86,9 +87,16 @@ def check_can_invite(inviter: User, invitee: User) -> None:
         raise AlreadyInvitedError
 
 
+def invite(inviter: User, invitee: User) -> Friendship:
+    invitation = Friendship.objects.create(inviter=inviter, invitee=invitee)
+    tell_both_after_commit(invitation, InvitationChange.SENT)
+    return invitation
+
+
 def accept(invitation: Friendship) -> None:
     invitation.accepted_at = timezone.now()
     invitation.save(update_fields=["accepted_at", "updated_at"])
+    tell_both_after_commit(invitation, InvitationChange.ACCEPTED)
 
 
 def accept_invitation(user: User, invitation_id: int) -> Friendship:

@@ -1,23 +1,11 @@
-from asgiref.sync import async_to_sync
-from channels.layers import get_channel_layer
+from apps.notifications.services import DELIVER_TO_BROWSER, BrowserEvent, notify_user
 
-from apps.notifications.services import DELIVER_TO_BROWSER, BrowserEvent, group_of, notify_user
+from .connections import next_message_on, open_connection_of
 
 ALICE_ID = 7
 BOB_ID = 8
 INVITATION_SENT: BrowserEvent = {"type": "friend_invitation.sent", "invitation_id": 3}
 INVITATION_REMOVED: BrowserEvent = {"type": "friend_invitation.removed", "invitation_id": 4}
-
-
-def open_connection_of(user_id: int) -> str:
-    channel_layer = get_channel_layer()
-    connection: str = async_to_sync(channel_layer.new_channel)()
-    async_to_sync(channel_layer.group_add)(group_of(user_id), connection)
-    return connection
-
-
-def next_message_on(connection: str) -> object:
-    return async_to_sync(get_channel_layer().receive)(connection)
 
 
 def test_every_open_connection_of_the_user_gets_the_event() -> None:
