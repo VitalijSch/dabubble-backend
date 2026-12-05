@@ -12,4 +12,9 @@ def open_connection(user: User, channel_name: str) -> None:
 
 
 def close_connection(channel_name: str) -> None:
-    Connection.objects.filter(channel_name=channel_name).delete()
+    closing = Connection.objects.select_related("user").filter(channel_name=channel_name).first()
+    if closing is None:
+        return
+    closing.delete()
+    if not is_online(closing.user):
+        tell_friends(closing.user, PresenceChange.OFFLINE)

@@ -7,6 +7,7 @@ from apps.users.models import User
 
 class PresenceChange(StrEnum):
     ONLINE = "friend.online"
+    OFFLINE = "friend.offline"
 
 
 def tell_friends(user: User, change: PresenceChange) -> None:
