@@ -21,8 +21,9 @@ NOT_YOUR_FRIEND = "Diese Person ist nicht in deiner Freundesliste."
 
 @extend_schema(
     description=(
-        "The logged-in user's friends, sorted by name: everyone who accepted an invitation "
-        "from them or whose invitation they accepted. Only these users are visible to them."
+        "The logged-in user's friends: everyone who accepted an invitation from them or whose "
+        "invitation they accepted. Only these users are visible to them. Online friends come "
+        "first, then offline ones, each group sorted by name."
     ),
     responses={200: FriendSerializer(many=True), 403: NOT_LOGGED_IN},
 )

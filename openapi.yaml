@@ -405,9 +405,10 @@ paths:
   /api/v1/friends/:
     get:
       operationId: friends_list
-      description: 'The logged-in user''s friends, sorted by name: everyone who accepted
-        an invitation from them or whose invitation they accepted. Only these users
-        are visible to them.'
+      description: 'The logged-in user''s friends: everyone who accepted an invitation
+        from them or whose invitation they accepted. Only these users are visible
+        to them. Online friends come first, then offline ones, each group sorted by
+        name.'
       parameters:
       - name: page
         required: false
