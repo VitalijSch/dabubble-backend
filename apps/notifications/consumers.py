@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import Mapping
 
 from channels.db import database_sync_to_async
@@ -5,10 +6,13 @@ from channels.generic.websocket import AsyncJsonWebsocketConsumer
 
 from apps.core.consumers import CLOSE_CODE_UNAUTHENTICATED
 from apps.notifications.services import group_of
+from apps.presence.heartbeat import start_heartbeat
 from apps.presence.services import close_connection, open_connection
 
 
 class NotificationsConsumer(AsyncJsonWebsocketConsumer):
+    heartbeat: asyncio.Task[None] | None = None
+
     async def connect(self) -> None:
         user = self.scope.get("user")
         if user is None or not user.is_authenticated:
@@ -16,6 +20,7 @@ class NotificationsConsumer(AsyncJsonWebsocketConsumer):
             return
         await self.join(group_of(user.pk))
         await database_sync_to_async(open_connection)(user, self.channel_name)
+        self.heartbeat = start_heartbeat(self.channel_name)
         await self.accept()
 
     async def join(self, group: str) -> None:
@@ -23,6 +28,8 @@ class NotificationsConsumer(AsyncJsonWebsocketConsumer):
         await self.channel_layer.group_add(group, self.channel_name)
 
     async def disconnect(self, _code: int) -> None:
+        if self.heartbeat is not None:
+            self.heartbeat.cancel()
         await database_sync_to_async(close_connection)(self.channel_name)
 
     async def deliver_event(self, message: Mapping[str, object]) -> None:

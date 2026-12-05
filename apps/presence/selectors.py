@@ -10,7 +10,9 @@ from apps.users.models import User
 if TYPE_CHECKING:
     from django_stubs_ext import WithAnnotations
 
-CONNECTION_GOES_STALE_AFTER = timedelta(seconds=90)
+REFRESH_INTERVAL = timedelta(seconds=30)
+REFRESHES_MISSED_BEFORE_STALE = 3
+CONNECTION_GOES_STALE_AFTER = REFRESH_INTERVAL * REFRESHES_MISSED_BEFORE_STALE
 
 
 class OnlineStatus(TypedDict):
