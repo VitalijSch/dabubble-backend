@@ -1,6 +1,3 @@
-from collections.abc import Callable
-from contextlib import AbstractContextManager
-
 import pytest
 
 from apps.friends.services import (
@@ -16,24 +13,17 @@ from apps.notifications.tests.connections import (
     next_event_on,
     open_connection_of,
 )
-from apps.users.models import User
-from apps.users.tests.factories import UserFactory
 
 from .factories import FriendshipFactory, InvitationFactory
 from .invitations import GRACE_EMAIL
+from .live_updates import CommitCatcher, ada_and_grace
 
 pytestmark = pytest.mark.django_db
-
-type CommitCatcher = Callable[..., AbstractContextManager[list[Callable[[], object]]]]
 
 SENT = "friend_invitation.sent"
 ACCEPTED = "friend_invitation.accepted"
 REMOVED = "friend_invitation.removed"
 FRIENDSHIP_ENDED = "friendship.ended"
-
-
-def ada_and_grace() -> tuple[User, User]:
-    return UserFactory.create(), UserFactory.create(email=GRACE_EMAIL)
 
 
 def test_inviter_and_invitee_both_hear_about_a_new_invitation(

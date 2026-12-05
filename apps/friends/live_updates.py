@@ -17,7 +17,7 @@ class InvitationChange(StrEnum):
 def tell_both_after_commit(invitation: Friendship, change: InvitationChange) -> None:
     event: BrowserEvent = {"type": change.value, "invitation_id": invitation.pk}
     both = (invitation.inviter_id, invitation.invitee_id)
-    transaction.on_commit(lambda: tell_each(both, event))
+    transaction.on_commit(lambda: tell_each(both, event), robust=True)
 
 
 def tell_each(user_ids: tuple[int, int], event: BrowserEvent) -> None:
@@ -27,7 +27,7 @@ def tell_each(user_ids: tuple[int, int], event: BrowserEvent) -> None:
 
 def tell_both_friendship_ended_after_commit(friendship: Friendship) -> None:
     both = (friendship.inviter_id, friendship.invitee_id)
-    transaction.on_commit(lambda: tell_friendship_ended(both))
+    transaction.on_commit(lambda: tell_friendship_ended(both), robust=True)
 
 
 def tell_friendship_ended(user_ids: tuple[int, int]) -> None:

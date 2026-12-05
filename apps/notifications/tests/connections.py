@@ -3,6 +3,11 @@ from channels.layers import get_channel_layer
 
 from apps.notifications.services import group_of
 
+REDIS_IS_DOWN = "Redis is unreachable"
+UNREACHABLE_CHANNEL_LAYERS = {
+    "default": {"BACKEND": "apps.notifications.tests.connections.UnreachableChannelLayer"}
+}
+
 
 def open_connection_of(user_id: int) -> str:
     channel_layer = get_channel_layer()
@@ -25,3 +30,8 @@ def next_event_on(connection: str) -> object:
 def has_waiting_message(connection: str) -> bool:
     waiting = get_channel_layer().channels.get(connection)
     return waiting is not None and not waiting.empty()
+
+
+class UnreachableChannelLayer:
+    async def group_send(self, _group: str, _message: object) -> None:
+        raise ConnectionError(REDIS_IS_DOWN)

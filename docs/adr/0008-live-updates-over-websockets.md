@@ -28,6 +28,7 @@ A user who gets a friend invitation should see their counter change without relo
 ### Events go out after the commit
 
 - **`transaction.on_commit`** holds every event until the database has saved the change. Sent earlier, a browser could refetch before the commit and still see the old list; a rolled-back change would be announced although it never happened.
+- **A live update that can't be delivered never fails the request** (`on_commit(..., robust=True)`). When Redis is down, the change is already saved; answering `500` would tell the user it failed, and a retry would hit "already invited". Django logs the error with its traceback, so the outage is visible. Nothing else is lost: open sockets drop with Redis, and the browser refetches after it reconnects. This is the one place where logging an error is its whole handling, because a missed event is an outcome this design already accepts.
 
 ### Friend invitation events
 
