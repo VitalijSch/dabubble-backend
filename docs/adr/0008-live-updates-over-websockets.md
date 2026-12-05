@@ -48,6 +48,15 @@ A user who gets a friend invitation should see their counter change without relo
 
 - **`friend_id` instead of the friendship's ID.** The friends list shows people, not friendship rows, so the user ID is what the frontend can act on, for example to close an open direct message with that person.
 
+### Online status events
+
+| Event | Sent when | Sent to |
+|---|---|---|
+| `friend.online` | a user opens their first tab | each of their friends, with `friend_id` set to that user |
+| `friend.offline` | a user closes their last tab | each of their friends, with `friend_id` set to that user |
+
+- **The rules for when someone counts as online** are in ADR 0009.
+
 ### A decline is silent
 
 - **Decline and withdraw send the same `removed` event.** The inviter's sent list loses the invitation, but nothing says it was declined, not even in the browser's developer tools. Being told "X declined you" is awkward for both sides; most social apps don't show it either. The frontend shows no message for `removed`.
