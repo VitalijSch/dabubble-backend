@@ -118,7 +118,7 @@ def waiting_invitation(invitee: User, invitation_id: int) -> Friendship:
 def decline_or_withdraw_invitation(user: User, invitation_id: int) -> None:
     other = other_person_in(waiting_invitation_involving(user, invitation_id), user)
     with one_change_per_pair_at_a_time(user, other):
-        waiting_invitation_involving(user, invitation_id).delete()
+        remove(waiting_invitation_involving(user, invitation_id))
 
 
 def waiting_invitation_involving(user: User, invitation_id: int) -> Friendship:
@@ -127,6 +127,11 @@ def waiting_invitation_involving(user: User, invitation_id: int) -> Friendship:
     if invitation is None:
         raise InvitationNotFoundError
     return invitation
+
+
+def remove(invitation: Friendship) -> None:
+    tell_both_after_commit(invitation, InvitationChange.REMOVED)
+    invitation.delete()
 
 
 def other_person_in(invitation: Friendship, user: User) -> User:

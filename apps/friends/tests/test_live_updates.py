@@ -6,6 +6,7 @@ import pytest
 from apps.friends.services import (
     AlreadyInvitedError,
     accept_invitation,
+    decline_or_withdraw_invitation,
     send_or_accept_invitation,
 )
 from apps.notifications.tests.connections import (
@@ -25,6 +26,7 @@ type CommitCatcher = Callable[..., AbstractContextManager[list[Callable[[], obje
 
 SENT = "friend_invitation.sent"
 ACCEPTED = "friend_invitation.accepted"
+REMOVED = "friend_invitation.removed"
 
 
 def ada_and_grace() -> tuple[User, User]:
@@ -100,3 +102,35 @@ def test_a_refused_invitation_announces_nothing(
         send_or_accept_invitation(ada, GRACE_EMAIL)
 
     assert not has_waiting_message(graces_tab)
+
+
+def test_declining_tells_the_inviter_only_that_the_invitation_was_removed(
+    django_capture_on_commit_callbacks: CommitCatcher,
+) -> None:
+    ada, grace = ada_and_grace()
+    invitation = InvitationFactory.create(inviter=grace, invitee=ada)
+    invitation_id = invitation.pk
+    adas_tab, graces_tab = open_connection_of(ada.pk), open_connection_of(grace.pk)
+
+    with django_capture_on_commit_callbacks(execute=True):
+        decline_or_withdraw_invitation(ada, invitation_id)
+
+    expected = {"type": REMOVED, "invitation_id": invitation_id}
+    assert next_event_on(graces_tab) == expected
+    assert next_event_on(adas_tab) == expected
+
+
+def test_withdrawing_tells_the_invitee_that_the_invitation_was_removed(
+    django_capture_on_commit_callbacks: CommitCatcher,
+) -> None:
+    ada, grace = ada_and_grace()
+    invitation = InvitationFactory.create(inviter=grace, invitee=ada)
+    invitation_id = invitation.pk
+    adas_tab, graces_tab = open_connection_of(ada.pk), open_connection_of(grace.pk)
+
+    with django_capture_on_commit_callbacks(execute=True):
+        decline_or_withdraw_invitation(grace, invitation_id)
+
+    expected = {"type": REMOVED, "invitation_id": invitation_id}
+    assert next_event_on(adas_tab) == expected
+    assert next_event_on(graces_tab) == expected

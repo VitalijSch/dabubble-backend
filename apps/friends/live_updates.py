@@ -9,6 +9,7 @@ from apps.notifications.services import BrowserEvent, notify_user
 class InvitationChange(StrEnum):
     SENT = "friend_invitation.sent"
     ACCEPTED = "friend_invitation.accepted"
+    REMOVED = "friend_invitation.removed"
 
 
 def tell_both_after_commit(invitation: Friendship, change: InvitationChange) -> None:
