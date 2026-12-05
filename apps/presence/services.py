@@ -1,3 +1,5 @@
+from django.utils import timezone
+
 from apps.presence.live_updates import PresenceChange, tell_friends
 from apps.presence.models import Connection
 from apps.presence.selectors import is_online
@@ -18,3 +20,7 @@ def close_connection(channel_name: str) -> None:
     closing.delete()
     if not is_online(closing.user):
         tell_friends(closing.user, PresenceChange.OFFLINE)
+
+
+def refresh_connection(channel_name: str) -> None:
+    Connection.objects.filter(channel_name=channel_name).update(updated_at=timezone.now())
