@@ -1,0 +1,23 @@
+from collections.abc import Mapping
+
+from channels.generic.websocket import AsyncJsonWebsocketConsumer
+
+from apps.core.consumers import CLOSE_CODE_UNAUTHENTICATED
+from apps.notifications.services import group_of
+
+
+class NotificationsConsumer(AsyncJsonWebsocketConsumer):
+    async def connect(self) -> None:
+        user = self.scope.get("user")
+        if user is None or not user.is_authenticated:
+            await self.close(code=CLOSE_CODE_UNAUTHENTICATED)
+            return
+        await self.join(group_of(user.pk))
+        await self.accept()
+
+    async def join(self, group: str) -> None:
+        self.groups.append(group)
+        await self.channel_layer.group_add(group, self.channel_name)
+
+    async def deliver_event(self, message: Mapping[str, object]) -> None:
+        await self.send_json(message["event"])
