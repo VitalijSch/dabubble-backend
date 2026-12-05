@@ -1,9 +1,11 @@
 from collections.abc import Mapping
 
+from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 
 from apps.core.consumers import CLOSE_CODE_UNAUTHENTICATED
 from apps.notifications.services import group_of
+from apps.presence.services import close_connection, open_connection
 
 
 class NotificationsConsumer(AsyncJsonWebsocketConsumer):
@@ -13,11 +15,15 @@ class NotificationsConsumer(AsyncJsonWebsocketConsumer):
             await self.close(code=CLOSE_CODE_UNAUTHENTICATED)
             return
         await self.join(group_of(user.pk))
+        await database_sync_to_async(open_connection)(user, self.channel_name)
         await self.accept()
 
     async def join(self, group: str) -> None:
         self.groups.append(group)
         await self.channel_layer.group_add(group, self.channel_name)
+
+    async def disconnect(self, _code: int) -> None:
+        await database_sync_to_async(close_connection)(self.channel_name)
 
     async def deliver_event(self, message: Mapping[str, object]) -> None:
         await self.send_json(message["event"])
