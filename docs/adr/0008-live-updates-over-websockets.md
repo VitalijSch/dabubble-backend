@@ -1,0 +1,51 @@
+# 8. Live updates over one WebSocket per user
+
+Date: 2026-12-05
+
+## Status
+
+Accepted
+
+## Context
+
+A user who gets a friend invitation should see their counter change without reloading, and an inviter should see at once when the invitation is accepted. Later, channels, threads and direct messages need the same kind of push. The REST endpoints for invitations (ADR 0007) already exist and stay the way the frontend reads data.
+
+## Decisions and their reasons
+
+### REST is the truth, the WebSocket only says "something changed"
+
+- **An event carries only its type and an ID**, for example `{"type": "friend_invitation.sent", "invitation_id": 42}`. The frontend refetches the lists it shows (`friends/invitations/received/`, `friends/invitations/sent/`, `friends/`). Sending whole objects would make a second source of truth that drifts from the API after a missed message.
+- **The frontend refetches after every reconnect.** WebSockets don't promise delivery: events sent while a laptop sleeps or the network drops are lost. Because REST holds the truth, a lost event costs one refetch, nothing more.
+- **The counter is the length of the received list**, not a stored number. A stored count could disagree with the rows it counts.
+
+### One connection per user, one group per user
+
+- **`ws/notifications/` is the only notifications route.** Every logged-in browser tab opens it once. Features don't get their own sockets; they send new event types over this one.
+- **Each connection joins the Channels group `user_<id>`.** All tabs of one user are in the group, so an action in one tab updates the others. Channels removes the connection from its groups when it closes (pinned by a learning test).
+- **Anonymous connections are closed with `4401`**, the same code as `ws/ping/`. The session cookie authenticates the WebSocket (ADR 0002).
+- **`notify_user(user_id, event)` is the only code that sends.** Services call it and never touch the channel layer, so Channels stays behind our own name.
+
+### Events go out after the commit
+
+- **`transaction.on_commit`** holds every event until the database has saved the change. Sent earlier, a browser could refetch before the commit and still see the old list; a rolled-back change would be announced although it never happened.
+
+### Friend invitation events
+
+| Event | Sent when | Sent to |
+|---|---|---|
+| `friend_invitation.sent` | an invitation is created | inviter and invitee |
+| `friend_invitation.accepted` | the invitee accepts, or invites the inviter back | inviter and invitee |
+| `friend_invitation.removed` | the invitee declines or the inviter withdraws | inviter and invitee |
+
+- **Both people get every event**, the one who acted too, so their other tabs update.
+
+### A decline is silent
+
+- **Decline and withdraw send the same `removed` event.** The inviter's sent list loses the invitation, but nothing says it was declined, not even in the browser's developer tools. Being told "X declined you" is awkward for both sides; most social apps don't show it either. The frontend shows no message for `removed`.
+
+## Consequences
+
+- The frontend opens `ws/notifications/` after login, refetches on each event and after each reconnect, and shows the received-invitations counter from the list.
+- `openapi.yaml` doesn't describe WebSocket events; this ADR is their contract. A new event type is added to the table above.
+- Unfriending sends no event yet. The other person's friend list updates on their next refetch.
+- With Redis as the channel layer, events reach users connected to any server process.
