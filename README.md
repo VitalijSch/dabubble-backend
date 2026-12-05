@@ -95,6 +95,7 @@ static/             project static files
 - **TypeScript types:** the frontend generates its types from `openapi.yaml` (see the frontend README); never write API types by hand.
 - **Errors:** `400` returns messages per field, `{"email": ["…"], "non_field_errors": ["…"]}`, or `{"detail": "…"}` when the request was well-formed but refused (for example a wrong password). Other errors (`403` not logged in or CSRF check failed, `429` too many requests) return `{"detail": "…"}`. All messages are German and ready to show.
 - **WebSockets:** connect to `/ws/...`. The session cookie authenticates the user. In production, serve frontend and API under the same site (for example `app.example.com` and `api.example.com`) so the cookie is sent.
+- **Live updates:** after login, open `/ws/notifications/` once per tab. Events like `{"type": "friend_invitation.sent", "invitation_id": 42}` only say what changed: refetch the matching lists on each event and after every reconnect (see [ADR 0008](docs/adr/0008-live-updates-over-websockets.md)).
 
 ## Google login setup
 

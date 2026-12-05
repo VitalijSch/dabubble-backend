@@ -5,6 +5,11 @@ from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
+from apps.friends.live_updates import (
+    InvitationChange,
+    tell_both_after_commit,
+    tell_both_friendship_ended_after_commit,
+)
 from apps.friends.models import Friendship
 from apps.friends.selectors import visible_users
 from apps.users.models import User
@@ -52,7 +57,7 @@ def send_or_accept_invitation(user: User, email: str) -> Friendship:
         check_can_invite(user, other)
         invitation_from_other = Friendship.objects.filter(inviter=other, invitee=user).first()
         if invitation_from_other is None:
-            return Friendship.objects.create(inviter=user, invitee=other)
+            return invite(user, other)
         accept(invitation_from_other)
         return invitation_from_other
 
@@ -86,9 +91,16 @@ def check_can_invite(inviter: User, invitee: User) -> None:
         raise AlreadyInvitedError
 
 
+def invite(inviter: User, invitee: User) -> Friendship:
+    invitation = Friendship.objects.create(inviter=inviter, invitee=invitee)
+    tell_both_after_commit(invitation, InvitationChange.SENT)
+    return invitation
+
+
 def accept(invitation: Friendship) -> None:
     invitation.accepted_at = timezone.now()
     invitation.save(update_fields=["accepted_at", "updated_at"])
+    tell_both_after_commit(invitation, InvitationChange.ACCEPTED)
 
 
 def accept_invitation(user: User, invitation_id: int) -> Friendship:
@@ -110,7 +122,7 @@ def waiting_invitation(invitee: User, invitation_id: int) -> Friendship:
 def decline_or_withdraw_invitation(user: User, invitation_id: int) -> None:
     other = other_person_in(waiting_invitation_involving(user, invitation_id), user)
     with one_change_per_pair_at_a_time(user, other):
-        waiting_invitation_involving(user, invitation_id).delete()
+        remove(waiting_invitation_involving(user, invitation_id))
 
 
 def waiting_invitation_involving(user: User, invitation_id: int) -> Friendship:
@@ -119,6 +131,11 @@ def waiting_invitation_involving(user: User, invitation_id: int) -> Friendship:
     if invitation is None:
         raise InvitationNotFoundError
     return invitation
+
+
+def remove(invitation: Friendship) -> None:
+    tell_both_after_commit(invitation, InvitationChange.REMOVED)
+    invitation.delete()
 
 
 def other_person_in(invitation: Friendship, user: User) -> User:
@@ -130,7 +147,7 @@ def other_person_in(invitation: Friendship, user: User) -> User:
 def unfriend(user: User, friend_id: int) -> None:
     friend = friend_of(user, friend_id)
     with one_change_per_pair_at_a_time(user, friend):
-        friendship_between(user, friend).delete()
+        end(friendship_between(user, friend))
 
 
 def friend_of(user: User, friend_id: int) -> User:
@@ -145,6 +162,11 @@ def friendship_between(user: User, friend: User) -> Friendship:
     if friendship is None:
         raise NotFriendsError
     return friendship
+
+
+def end(friendship: Friendship) -> None:
+    tell_both_friendship_ended_after_commit(friendship)
+    friendship.delete()
 
 
 def befriend_demo_users(guest: User) -> None:
