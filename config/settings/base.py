@@ -28,7 +28,7 @@ THIRD_PARTY_APPS = [
     "channels",
     "django_tasks_db",
 ]
-LOCAL_APPS = ["apps.core", "apps.users", "apps.friends"]
+LOCAL_APPS = ["apps.core", "apps.users", "apps.friends", "apps.notifications"]
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
 
 AUTH_USER_MODEL = "users.User"
