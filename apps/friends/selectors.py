@@ -1,17 +1,36 @@
+from typing import TYPE_CHECKING
+
 from django.db import models
 
 from apps.friends.models import Friendship
-from apps.presence.selectors import UserWithOnlineStatus, with_online_status
+from apps.presence.selectors import OnlineStatus, with_online_status
 from apps.users.models import User
+
+if TYPE_CHECKING:
+    from django_stubs_ext import WithAnnotations
 
 NEWEST_FIRST = ("-created_at", "-pk")
 ALPHABETICAL = ("full_name", "pk")
-ONLINE_FIRST_THEN_ALPHABETICAL = ("-is_online", *ALPHABETICAL)
+YOU_FIRST_THEN_ONLINE_THEN_ALPHABETICAL = ("-is_you", "-is_online", *ALPHABETICAL)
 
 
-def friends_list(viewer: User) -> models.QuerySet[UserWithOnlineStatus]:
-    friends = with_online_status(visible_users(viewer))
-    return friends.order_by(*ONLINE_FIRST_THEN_ALPHABETICAL)
+class FriendsListEntry(OnlineStatus):
+    is_you: bool
+
+
+type PersonInFriendsList = WithAnnotations[User, FriendsListEntry]
+
+
+def friends_list(viewer: User) -> models.QuerySet[PersonInFriendsList]:
+    viewer_and_friends = User.objects.filter(
+        models.Q(pk=viewer.pk) | models.Q(pk__in=visible_users(viewer).values("pk"))
+    )
+    people = with_online_status(viewer_and_friends).annotate(is_you=is_user(viewer))
+    return people.order_by(*YOU_FIRST_THEN_ONLINE_THEN_ALPHABETICAL)
+
+
+def is_user(user: User) -> models.ExpressionWrapper[models.Q]:
+    return models.ExpressionWrapper(models.Q(pk=user.pk), output_field=models.BooleanField())
 
 
 def visible_users(viewer: User) -> models.QuerySet[User]:

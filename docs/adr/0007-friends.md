@@ -31,6 +31,7 @@ DABubble shows other people in many places: a user list, the direct-message pick
 
 - **`visible_users(viewer)` is the only answer to "who can this user see?"** The user list, the direct-message picker, channel dialogs and online status all ask it, so the rule changes in one place.
 - **A user you can't see is `404`, not `403`.** `403` would tell that the ID exists.
+- **`GET friends/` starts with the logged-in user, marked `is_you`, then their friends.** The direct-message list in the sidebar shows "Name (Du)" first, so you can write notes to yourself. Only `friends_list` adds you; `visible_users` never contains you, so online events, unfriending and every later "who can I see?" check keep leaving you out.
 
 ### Guests see demo users
 
