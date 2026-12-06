@@ -405,10 +405,10 @@ paths:
   /api/v1/friends/:
     get:
       operationId: friends_list
-      description: 'The logged-in user''s friends: everyone who accepted an invitation
-        from them or whose invitation they accepted. Only these users are visible
-        to them. Online friends come first, then offline ones, each group sorted by
-        name.'
+      description: 'The logged-in user themselves, marked with `is_you`, followed
+        by their friends: everyone who accepted an invitation from them or whose invitation
+        they accepted. Only these users are visible to them. Online friends come first,
+        then offline ones, each group sorted by name.'
       parameters:
       - name: page
         required: false
@@ -911,7 +911,8 @@ components:
       - detail
     Friend:
       type: object
-      description: A friend in the logged-in user's friends list.
+      description: 'A person in the logged-in user''s friends list: the user themselves
+        or a friend.'
       properties:
         id:
           type: integer
@@ -935,14 +936,19 @@ components:
         is_online:
           type: boolean
           readOnly: true
-          description: Whether the friend has DABubble open right now, in at least
+          description: Whether the person has DABubble open right now, in at least
             one browser tab.
+        is_you:
+          type: boolean
+          readOnly: true
+          description: Whether this entry is the logged-in user themselves.
       required:
       - avatar
       - default_avatar
       - full_name
       - id
       - is_online
+      - is_you
     InvitationRequestRequest:
       type: object
       description: 'The email of the person to invite: their login email or their

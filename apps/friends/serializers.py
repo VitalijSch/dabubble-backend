@@ -31,13 +31,17 @@ class ReceivedInvitationSerializer(InvitationSerializer):
 
 
 class FriendSerializer(PublicProfileSerializer):
-    __doc__ = "A friend in the logged-in user's friends list."
+    __doc__ = "A person in the logged-in user's friends list: the user themselves or a friend."
 
     is_online = serializers.BooleanField(
         read_only=True,
-        help_text="Whether the friend has DABubble open right now, in at least one browser tab.",
+        help_text="Whether the person has DABubble open right now, in at least one browser tab.",
+    )
+    is_you = serializers.BooleanField(
+        read_only=True,
+        help_text="Whether this entry is the logged-in user themselves.",
     )
 
     class Meta(PublicProfileSerializer.Meta):
-        fields = (*PublicProfileSerializer.Meta.fields, "is_online")
+        fields = (*PublicProfileSerializer.Meta.fields, "is_online", "is_you")
         read_only_fields = fields

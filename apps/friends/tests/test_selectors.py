@@ -11,6 +11,7 @@ pytestmark = pytest.mark.django_db
 
 TAB_OF_ZOE = "specific.tab-of-zoe"
 TAB_OF_BEN = "specific.tab-of-ben"
+TAB_OF_ANNA = "specific.tab-of-anna"
 
 
 def test_received_invitations_are_the_ones_sent_to_the_user() -> None:
@@ -74,7 +75,7 @@ def test_friends_list_shows_online_friends_before_offline_ones() -> None:
     FriendshipFactory.create(inviter=ada, invitee=zoe)
     open_connection(zoe, TAB_OF_ZOE)
 
-    assert list(friends_list(ada)) == [zoe, anna]
+    assert list(friends_list(ada)) == [ada, zoe, anna]
 
 
 def test_friends_list_sorts_online_and_offline_friends_by_name() -> None:
@@ -87,4 +88,20 @@ def test_friends_list_sorts_online_and_offline_friends_by_name() -> None:
     open_connection(zoe, TAB_OF_ZOE)
     open_connection(ben, TAB_OF_BEN)
 
-    assert list(friends_list(ada)) == [ben, zoe, anna, yuri]
+    assert list(friends_list(ada)) == [ada, ben, zoe, anna, yuri]
+
+
+def test_friends_list_puts_the_viewer_before_online_friends_with_earlier_names() -> None:
+    ada = UserFactory.create(full_name="Zoe Ada")
+    anna = UserFactory.create(full_name="Anna")
+    FriendshipFactory.create(inviter=ada, invitee=anna)
+    open_connection(anna, TAB_OF_ANNA)
+
+    assert list(friends_list(ada)) == [ada, anna]
+
+
+def test_friends_list_marks_only_the_viewer_as_you() -> None:
+    ada, grace = UserFactory.create_batch(2)
+    FriendshipFactory.create(inviter=ada, invitee=grace)
+
+    assert [person.is_you for person in friends_list(ada)] == [True, False]
