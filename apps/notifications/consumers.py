@@ -8,7 +8,7 @@ from channels.generic.websocket import AsyncJsonWebsocketConsumer
 from apps.core.consumers import CLOSE_CODE_UNAUTHENTICATED
 from apps.notifications.selectors import is_still_logged_in
 from apps.notifications.services import group_of, group_of_session
-from apps.presence.heartbeat import start_heartbeat
+from apps.presence.heartbeat import refresh_while
 from apps.presence.services import close_connection, open_connection
 
 
@@ -29,18 +29,24 @@ class NotificationsConsumer(AsyncJsonWebsocketConsumer):
             await self.close(code=CLOSE_CODE_UNAUTHENTICATED)
             return
         await self.join(group_of(user.pk))
-        session_key = self.scope["session"].session_key
-        await self.join(group_of_session(session_key))
-        if not await is_still_logged_in(user, session_key):
+        await self.join(group_of_session(self.scope["session"].session_key))
+        if not await self.is_logged_in():
             await self.close(code=CLOSE_CODE_UNAUTHENTICATED)
             return
         await database_sync_to_async(open_connection)(user, self.channel_name)
-        self.heartbeat = start_heartbeat(self.channel_name)
+        self.heartbeat = asyncio.create_task(self.stay_online_while_logged_in())
         await self.accept()
 
     async def join(self, group: str) -> None:
         self.groups.append(group)
         await self.channel_layer.group_add(group, self.channel_name)
+
+    async def is_logged_in(self) -> bool:
+        return await is_still_logged_in(self.scope["user"], self.scope["session"].session_key)
+
+    async def stay_online_while_logged_in(self) -> None:
+        await refresh_while(self.is_logged_in, self.channel_name)
+        await self.close(code=CLOSE_CODE_UNAUTHENTICATED)
 
     async def stop_counting_as_online(self) -> None:
         if self.heartbeat is not None:

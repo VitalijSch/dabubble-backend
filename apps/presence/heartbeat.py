@@ -1,4 +1,5 @@
 import asyncio
+from collections.abc import Awaitable, Callable
 
 from channels.db import database_sync_to_async
 
@@ -6,11 +7,12 @@ from apps.presence import selectors
 from apps.presence.services import refresh_connection
 
 
-def start_heartbeat(channel_name: str) -> asyncio.Task[None]:
-    return asyncio.create_task(refresh_until_cancelled(channel_name))
-
-
-async def refresh_until_cancelled(channel_name: str) -> None:
-    while True:
-        await asyncio.sleep(selectors.REFRESH_INTERVAL.total_seconds())
+async def refresh_while(is_logged_in: Callable[[], Awaitable[bool]], channel_name: str) -> None:
+    await wait_for_the_next_beat()
+    while await is_logged_in():
         await database_sync_to_async(refresh_connection)(channel_name)
+        await wait_for_the_next_beat()
+
+
+async def wait_for_the_next_beat() -> None:
+    await asyncio.sleep(selectors.REFRESH_INTERVAL.total_seconds())
