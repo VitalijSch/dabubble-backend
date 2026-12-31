@@ -28,7 +28,11 @@ class NotificationsConsumer(AsyncJsonWebsocketConsumer):
             await self.close(code=CLOSE_CODE_UNAUTHENTICATED)
             return
         await self.join(group_of(user.pk))
-        await self.join(group_of_session(self.scope["session"].session_key))
+        session = self.scope["session"]
+        await self.join(group_of_session(session.session_key))
+        if not await session.aexists(session.session_key):
+            await self.close(code=CLOSE_CODE_UNAUTHENTICATED)
+            return
         await database_sync_to_async(open_connection)(user, self.channel_name)
         self.heartbeat = start_heartbeat(self.channel_name)
         await self.accept()
