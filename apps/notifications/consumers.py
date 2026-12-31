@@ -1,15 +1,19 @@
 import asyncio
+import logging
 from collections.abc import Mapping
 
 from asgiref.typing import ASGIReceiveCallable, ASGISendCallable, WebSocketScope
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
+from django.db import Error as DatabaseFailure
 
-from apps.core.consumers import CLOSE_CODE_UNAUTHENTICATED
+from apps.core.consumers import CLOSE_CODE_SERVER_ERROR, CLOSE_CODE_UNAUTHENTICATED
 from apps.notifications.selectors import is_still_logged_in
 from apps.notifications.services import group_of, group_of_session
 from apps.presence.heartbeat import refresh_while
 from apps.presence.services import close_connection, open_connection
+
+logger = logging.getLogger(__name__)
 
 
 class NotificationsConsumer(AsyncJsonWebsocketConsumer):
@@ -45,8 +49,13 @@ class NotificationsConsumer(AsyncJsonWebsocketConsumer):
         return await is_still_logged_in(self.scope["user"], self.scope["session"].session_key)
 
     async def stay_online_while_logged_in(self) -> None:
-        await refresh_while(self.is_logged_in, self.channel_name)
-        await self.close(code=CLOSE_CODE_UNAUTHENTICATED)
+        try:
+            await refresh_while(self.is_logged_in, self.channel_name)
+        except DatabaseFailure:
+            logger.exception("Closing a tab because the database failed during its heartbeat")
+            await self.close(code=CLOSE_CODE_SERVER_ERROR)
+        else:
+            await self.close(code=CLOSE_CODE_UNAUTHENTICATED)
 
     async def stop_counting_as_online(self) -> None:
         if self.heartbeat is not None:

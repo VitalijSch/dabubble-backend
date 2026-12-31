@@ -1,5 +1,6 @@
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 
+CLOSE_CODE_SERVER_ERROR = 1011
 CLOSE_CODE_UNAUTHENTICATED = 4401
 
 

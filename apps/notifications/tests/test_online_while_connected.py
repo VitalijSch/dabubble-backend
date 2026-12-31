@@ -4,14 +4,16 @@ import pytest
 from asgiref.sync import sync_to_async
 from channels.layers import get_channel_layer
 from channels.testing import WebsocketCommunicator
+from django.db import OperationalError
 
+from apps.core.consumers import CLOSE_CODE_SERVER_ERROR
 from apps.presence import heartbeat
 from apps.presence.models import Connection
 from apps.presence.selectors import is_online
 from apps.presence.tests.stale_tabs import let_time_pass_without_refresh
 from apps.users.models import User
 
-from .browser_tabs import a_user, connect_as
+from .browser_tabs import a_user, connect_as, wait_until_the_server_closes
 
 pytestmark = [
     pytest.mark.asyncio,
@@ -21,6 +23,7 @@ pytestmark = [
 
 SECONDS_FOR_SEVERAL_REFRESHES = 0.2
 UNKNOWN_MESSAGE_TYPE = "unknown.message"
+DATABASE_IS_DOWN = "the database is down"
 
 
 async def test_a_user_is_online_while_connected() -> None:
@@ -87,6 +90,21 @@ async def test_a_crashed_tab_stops_refreshing(monkeypatch: pytest.MonkeyPatch) -
     await asyncio.sleep(SECONDS_FOR_SEVERAL_REFRESHES)
 
     assert len(refreshed_tabs) == refreshes_before_crashing
+
+
+@pytest.mark.usefixtures("fast_heartbeat")
+async def test_a_tab_whose_refresh_fails_is_closed_so_that_the_browser_reconnects(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(heartbeat, "refresh_connection", fail_like_an_unreachable_database)
+    browser = await connect_as(await a_user())
+
+    assert await wait_until_the_server_closes(browser) == CLOSE_CODE_SERVER_ERROR
+    assert DATABASE_IS_DOWN in caplog.text
+
+
+def fail_like_an_unreachable_database(_channel_name: str) -> None:
+    raise OperationalError(DATABASE_IS_DOWN)
 
 
 async def only_tab_of(user: User) -> str:
