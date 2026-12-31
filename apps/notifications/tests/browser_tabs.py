@@ -23,3 +23,11 @@ async def connect_as(user: User, session_key: str = LAPTOP_SESSION) -> Websocket
     connected, _ = await communicator.connect()
     assert connected
     return communicator
+
+
+async def wait_until_the_server_closes(tab: WebsocketCommunicator) -> int:
+    message = await tab.receive_output()
+    assert message["type"] == "websocket.close"
+    await tab.disconnect()
+    code: int = message["code"]
+    return code
