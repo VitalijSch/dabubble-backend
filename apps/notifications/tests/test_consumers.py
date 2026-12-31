@@ -28,6 +28,7 @@ ALLOWED_ORIGIN = (b"origin", b"http://testserver")
 INVITATION_SENT: BrowserEvent = {"type": "friend_invitation.sent", "invitation_id": 3}
 FAST_REFRESH_INTERVAL = timedelta(milliseconds=10)
 SECONDS_FOR_SEVERAL_REFRESHES = 0.2
+UNKNOWN_MESSAGE_TYPE = "unknown.message"
 
 
 @pytest_asyncio.fixture(autouse=True)
@@ -95,6 +96,15 @@ async def test_a_user_is_offline_after_disconnecting() -> None:
     assert not await sync_to_async(is_online)(alice)
 
 
+async def test_a_user_is_offline_after_their_connection_crashed() -> None:
+    alice = await a_user()
+    browser = await connect_as(alice)
+
+    await crash(browser, await only_tab_of(alice))
+
+    assert not await sync_to_async(is_online)(alice)
+
+
 @pytest.mark.usefixtures("fast_heartbeat")
 async def test_an_open_tab_keeps_its_user_online() -> None:
     alice = await a_user()
@@ -120,6 +130,20 @@ async def test_a_closed_tab_stops_refreshing(monkeypatch: pytest.MonkeyPatch) ->
     assert len(refreshed_tabs) == refreshes_before_closing
 
 
+@pytest.mark.usefixtures("fast_heartbeat")
+async def test_a_crashed_tab_stops_refreshing(monkeypatch: pytest.MonkeyPatch) -> None:
+    refreshed_tabs: list[str] = []
+    monkeypatch.setattr(heartbeat, "refresh_connection", refreshed_tabs.append)
+    alice = await a_user()
+    browser = await connect_as(alice)
+    await crash(browser, await only_tab_of(alice))
+    refreshes_before_crashing = len(refreshed_tabs)
+
+    await asyncio.sleep(SECONDS_FOR_SEVERAL_REFRESHES)
+
+    assert len(refreshed_tabs) == refreshes_before_crashing
+
+
 @pytest.fixture
 def fast_heartbeat(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(selectors, "REFRESH_INTERVAL", FAST_REFRESH_INTERVAL)
@@ -130,6 +154,12 @@ async def only_tab_of(user: User) -> str:
     return connection.channel_name
 
 
+async def crash(browser: WebsocketCommunicator, tab: str) -> None:
+    await get_channel_layer().send(tab, {"type": UNKNOWN_MESSAGE_TYPE})
+    with pytest.raises(ValueError, match=UNKNOWN_MESSAGE_TYPE):
+        await browser.wait()
+
+
 async def test_anonymous_user_is_rejected() -> None:
     communicator = WebsocketCommunicator(NotificationsConsumer.as_asgi(), NOTIFICATIONS_PATH)
     communicator.scope["user"] = AnonymousUser()
@@ -138,6 +168,7 @@ async def test_anonymous_user_is_rejected() -> None:
 
     assert not connected
     assert code == CLOSE_CODE_UNAUTHENTICATED
+    await communicator.disconnect()
 
 
 async def test_notifications_are_served_at_ws_notifications() -> None:
@@ -147,3 +178,4 @@ async def test_notifications_are_served_at_ws_notifications() -> None:
 
     assert not connected
     assert code == CLOSE_CODE_UNAUTHENTICATED
+    await communicator.disconnect()

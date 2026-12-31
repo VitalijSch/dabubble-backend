@@ -1,6 +1,7 @@
 import asyncio
 from collections.abc import Mapping
 
+from asgiref.typing import ASGIReceiveCallable, ASGISendCallable, WebSocketScope
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 
@@ -12,6 +13,14 @@ from apps.presence.services import close_connection, open_connection
 
 class NotificationsConsumer(AsyncJsonWebsocketConsumer):
     heartbeat: asyncio.Task[None] | None = None
+
+    async def __call__(
+        self, scope: WebSocketScope, receive: ASGIReceiveCallable, send: ASGISendCallable
+    ) -> None:
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            await self.stop_counting_as_online()
 
     async def connect(self) -> None:
         user = self.scope.get("user")
@@ -27,7 +36,7 @@ class NotificationsConsumer(AsyncJsonWebsocketConsumer):
         self.groups.append(group)
         await self.channel_layer.group_add(group, self.channel_name)
 
-    async def disconnect(self, _code: int) -> None:
+    async def stop_counting_as_online(self) -> None:
         if self.heartbeat is not None:
             self.heartbeat.cancel()
         await database_sync_to_async(close_connection)(self.channel_name)
