@@ -1,9 +1,15 @@
-from apps.notifications.services import DELIVER_TO_BROWSER, BrowserEvent, notify_user
+from apps.notifications.services import (
+    DELIVER_TO_BROWSER,
+    BrowserEvent,
+    group_of_session,
+    notify_user,
+)
 
 from .connections import next_message_on, open_connection_of
 
 ALICE_ID = 7
 BOB_ID = 8
+SESSION_KEY = "a-secret-session-key"
 INVITATION_SENT: BrowserEvent = {"type": "friend_invitation.sent", "invitation_id": 3}
 INVITATION_REMOVED: BrowserEvent = {"type": "friend_invitation.removed", "invitation_id": 4}
 
@@ -26,3 +32,7 @@ def test_other_users_do_not_get_the_event() -> None:
     notify_user(BOB_ID, INVITATION_REMOVED)
 
     assert next_message_on(bobs_tab) == {"type": DELIVER_TO_BROWSER, "event": INVITATION_REMOVED}
+
+
+def test_the_group_of_a_session_does_not_reveal_its_key() -> None:
+    assert SESSION_KEY not in group_of_session(SESSION_KEY)

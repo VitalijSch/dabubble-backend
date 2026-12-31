@@ -6,6 +6,7 @@ from django.db import transaction
 from django.http import HttpRequest
 
 from apps.friends.services import befriend_demo_users
+from apps.notifications.services import close_tabs_of_session
 from apps.users.models import User, normalized_email
 from apps.users.tasks import delete_expired_guests
 
@@ -62,7 +63,10 @@ def start_guest_session(request: HttpRequest) -> User:
 
 
 def log_out(request: HttpRequest) -> None:
+    ended_session = request.session.session_key
     auth.logout(request)
+    if ended_session is not None:
+        transaction.on_commit(lambda: close_tabs_of_session(ended_session), robust=True)
 
 
 def create_guest_with_demo_friends() -> User:

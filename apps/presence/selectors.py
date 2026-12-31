@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, TypedDict
 
 from django.db import models
@@ -31,5 +31,12 @@ def with_online_status(users: models.QuerySet[User]) -> models.QuerySet[UserWith
 
 
 def open_connections_of(user: User | models.OuterRef) -> models.QuerySet[Connection]:
-    fresh_since = timezone.now() - CONNECTION_GOES_STALE_AFTER
-    return Connection.objects.filter(user=user, updated_at__gte=fresh_since)
+    return Connection.objects.filter(user=user, updated_at__gte=oldest_fresh_refresh())
+
+
+def stale_connections_of(user: User) -> models.QuerySet[Connection]:
+    return Connection.objects.filter(user=user, updated_at__lt=oldest_fresh_refresh())
+
+
+def oldest_fresh_refresh() -> datetime:
+    return timezone.now() - CONNECTION_GOES_STALE_AFTER
