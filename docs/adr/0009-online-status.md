@@ -21,7 +21,7 @@ The sidebar shows a green or grey dot next to each friend, and the friends list 
 - **Logging out closes the tabs of that session** (ADR 0008), so the user goes offline at once unless another device is still connected.
 - **A server that dies is covered by a heartbeat.** Each open socket refreshes its row every 30 seconds (`REFRESH_INTERVAL`) on the server, and a row older than three missed refreshes (90 seconds) no longer counts. The frontend sends nothing for this.
 - **The heartbeat checks the login before it refreshes the row** (ADR 0008). A user whose login has ended goes offline within 30 seconds instead of counting as online for as long as the tab stays open.
-- **A heartbeat that hits a database error closes its tab with `1011`.** Without a heartbeat the tab would stay open while its user looks offline and its login is never checked again. The browser reconnects after any code except `4401`, and the new connection starts a new heartbeat.
+- **A heartbeat that hits a database error closes its tab with `1011`.** Without a heartbeat the tab would stay open while its user looks offline and its login is never checked again. The browser reconnects, and the new connection starts a new heartbeat.
 
 ### Who sees it and how it changes
 
