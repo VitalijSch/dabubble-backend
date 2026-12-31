@@ -44,3 +44,6 @@ class NotificationsConsumer(AsyncJsonWebsocketConsumer):
 
     async def deliver_event(self, message: Mapping[str, object]) -> None:
         await self.send_json(message["event"])
+
+    async def close_tab(self, _message: Mapping[str, object]) -> None:
+        await self.close(code=CLOSE_CODE_UNAUTHENTICATED)
