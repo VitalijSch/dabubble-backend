@@ -6,6 +6,7 @@ from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 
 from apps.core.consumers import CLOSE_CODE_UNAUTHENTICATED
+from apps.notifications.selectors import is_still_logged_in
 from apps.notifications.services import group_of, group_of_session
 from apps.presence.heartbeat import start_heartbeat
 from apps.presence.services import close_connection, open_connection
@@ -28,9 +29,9 @@ class NotificationsConsumer(AsyncJsonWebsocketConsumer):
             await self.close(code=CLOSE_CODE_UNAUTHENTICATED)
             return
         await self.join(group_of(user.pk))
-        session = self.scope["session"]
-        await self.join(group_of_session(session.session_key))
-        if not await session.aexists(session.session_key):
+        session_key = self.scope["session"].session_key
+        await self.join(group_of_session(session_key))
+        if not await is_still_logged_in(user, session_key):
             await self.close(code=CLOSE_CODE_UNAUTHENTICATED)
             return
         await database_sync_to_async(open_connection)(user, self.channel_name)
