@@ -1,12 +1,11 @@
 import asyncio
-from datetime import timedelta
 
 import pytest
 from asgiref.sync import sync_to_async
 from channels.layers import get_channel_layer
 from channels.testing import WebsocketCommunicator
 
-from apps.presence import heartbeat, selectors
+from apps.presence import heartbeat
 from apps.presence.models import Connection
 from apps.presence.selectors import is_online
 from apps.presence.tests.stale_tabs import let_time_pass_without_refresh
@@ -20,7 +19,6 @@ pytestmark = [
     pytest.mark.usefixtures("close_database_connections_of_consumers"),
 ]
 
-FAST_REFRESH_INTERVAL = timedelta(milliseconds=10)
 SECONDS_FOR_SEVERAL_REFRESHES = 0.2
 UNKNOWN_MESSAGE_TYPE = "unknown.message"
 
@@ -89,11 +87,6 @@ async def test_a_crashed_tab_stops_refreshing(monkeypatch: pytest.MonkeyPatch) -
     await asyncio.sleep(SECONDS_FOR_SEVERAL_REFRESHES)
 
     assert len(refreshed_tabs) == refreshes_before_crashing
-
-
-@pytest.fixture
-def fast_heartbeat(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(selectors, "REFRESH_INTERVAL", FAST_REFRESH_INTERVAL)
 
 
 async def only_tab_of(user: User) -> str:
