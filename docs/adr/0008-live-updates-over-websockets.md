@@ -22,13 +22,15 @@ A user who gets a friend invitation should see their counter change without relo
 
 - **`ws/notifications/` is the only notifications route.** Every logged-in browser tab opens it once. Features don't get their own sockets; they send new event types over this one.
 - **Each connection joins the Channels group `user_<id>`.** All tabs of one user are in the group, so an action in one tab updates the others. Channels removes the connection from its groups when it closes (pinned by a learning test).
+- **Each connection also joins the group of its login session.** Logging out closes every tab of that session with `4401`, and the user's other devices stay connected. Without this, the sockets of a logged-out browser stay open and keep receiving events. The user's group can't be used for it, because it would log every device out of live updates.
+- **The session's group is named with a salted hash of the session key.** The key alone is enough to act as the user, so it must not be readable in Redis, and group names are.
 - **Anonymous connections are closed with `4401`**, the same code as `ws/ping/`. The session cookie authenticates the WebSocket (ADR 0002).
-- **`notify_user(user_id, event)` is the only code that sends.** Services call it and never touch the channel layer, so Channels stays behind our own name.
+- **Only `apps/notifications/services.py` sends.** `notify_user(user_id, event)` delivers an event and `close_tabs_of_session(session_key)` closes tabs. Other services call these and never touch the channel layer, so Channels stays behind our own names.
 
 ### Events go out after the commit
 
 - **`transaction.on_commit`** holds every event until the database has saved the change. Sent earlier, a browser could refetch before the commit and still see the old list; a rolled-back change would be announced although it never happened.
-- **A live update that can't be delivered never fails the request** (`on_commit(..., robust=True)`). When Redis is down, the change is already saved; answering `500` would tell the user it failed, and a retry would hit "already invited". Django logs the error with its traceback, so the outage is visible. Nothing else is lost: open sockets drop with Redis, and the browser refetches after it reconnects. This is the one place where logging an error is its whole handling, because a missed event is an outcome this design already accepts.
+- **A live update that can't be delivered never fails the request** (`on_commit(..., robust=True)`). When Redis is down, the change is already saved; answering `500` would tell the user it failed, and a retry would hit "already invited". Django logs the error with its traceback, so the outage is visible. Nothing else is lost: open sockets drop with Redis, and the browser refetches after it reconnects. This is the one place where logging an error is its whole handling, because a missed event is an outcome this design already accepts. Closing the tabs after a logout works the same way: the logout always succeeds.
 
 ### Friend invitation events
 
@@ -53,13 +55,17 @@ A user who gets a friend invitation should see their counter change without relo
 | Event | Sent when | Sent to |
 |---|---|---|
 | `friend.online` | a user opens their first tab | each of their friends, with `friend_id` set to that user |
-| `friend.offline` | a user closes their last tab | each of their friends, with `friend_id` set to that user |
+| `friend.offline` | a user closes their last tab, or logs out on their last device | each of their friends, with `friend_id` set to that user |
 
 - **The rules for when someone counts as online** are in ADR 0009.
 
 ### A decline is silent
 
 - **Decline and withdraw send the same `removed` event.** The inviter's sent list loses the invitation, but nothing says it was declined, not even in the browser's developer tools. Being told "X declined you" is awkward for both sides; most social apps don't show it either. The frontend shows no message for `removed`.
+
+### The Redis socket timeout is longer than the Channels wait
+
+- **`socket_timeout` is 15 seconds** (`CHANNEL_LAYER_SOCKET_TIMEOUT_SECONDS`). `channels-redis` waits up to 5 seconds for the next message, and `redis-py` also gives up on a silent socket after 5 seconds by default. With both at 5, a tab that got no events crashed after a few seconds. A test pins that our timeout stays above the wait.
 
 ## Consequences
 
