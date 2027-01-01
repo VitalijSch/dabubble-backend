@@ -45,6 +45,7 @@ The project follows `docs/CLEAN_CODE.md`: no comments and no docstrings in code 
 - `.env` is read for local development only; real environments set variables directly, and those win.
 - Local settings print emails to the console unless `DJANGO_LOCAL_SEND_EMAIL` is on.
 - Production sits behind a TLS-terminating reverse proxy. `DJANGO_SECURE_HSTS_SECONDS` starts low on purpose; raise it to `31536000` once HTTPS works for the domain.
+- **`HealthCheckMiddleware` comes first and answers `/health/` itself.** The container's health check calls `http://127.0.0.1:8000/health/`, without the proxy, so its host isn't in `DJANGO_ALLOWED_HOSTS` and it isn't HTTPS. Behind the host check and the HTTPS redirect it got `400`, and Docker marked a working container as unhealthy. Adding `127.0.0.1` to the allowed hosts was rejected, because every server would have to remember it, and the redirect would still send the check to HTTPS, which the container doesn't speak. The answer only says whether the API and its database work, so it is safe to give on any host.
 - The Content Security Policy is strict, because the admin is the only HTML this API serves.
 - Uploaded files go to Supabase Storage through its S3 API. Supabase has no S3 ACLs, so the bucket is private and URLs are signed and time-limited. The endpoint looks like `https://<project_ref>.storage.supabase.co/storage/v1/s3`.
 - Sentry is only initialised when `SENTRY_DSN` is set and sends no user data by default (sentry-sdk 3).
