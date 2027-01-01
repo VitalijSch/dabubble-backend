@@ -32,28 +32,25 @@ Users should be able to log in with their Google account ("Anmelden mit Google")
 - **The audience is checked explicitly.** Authlib only checks `aud` when it is told to: without it, an ID token issued for another app passes as long as its `azp` names our client ID. `ID_TOKEN_CHECKS` requires `aud` to be our client ID, and a test pins this, so an Authlib upgrade can't silently drop it.
 - **Both of Google's issuer spellings are accepted**: `https://accounts.google.com` and `accounts.google.com`, as Google's documentation says.
 - **Google's signing keys are cached in the process.** An ID token signed with an unknown key id makes Authlib download the keys once more (Google rotates them), then it fails.
-- **Claims are checked by a serializer** (`sub`, `email`, `email_verified`, `name`) before the rest of the code sees them, like any other data from outside.
+- **Claims are checked by a serializer** (`sub`, `email`, `email_verified`, `name`, `picture`) before the rest of the code sees them, like any other data from outside.
 - **Network calls to Google time out after 10 seconds.**
 
 ### Users
 
-- **Users are found by Google's `sub`**, stored in `User.google_sub`. Google may change an account's email; `sub` never changes. The column is unique when set, and empty for everyone without Google.
+- **Google accounts are separate from email accounts, even with the same email.** Signing up with `test@mail.com` and logging in with the Google account `test@mail.com` gives two accounts. A Google login never links, changes or activates an email account, whether that account is active, deactivated or still waiting for its verification. A first version linked accounts by email. Without linking, someone who signs up with another person's address and waits for them to log in with Google (pre-account hijacking) gains nothing.
+- **Users are found only by Google's `sub`**, stored in `User.google_sub`; when there is none, a new account is created. Google may change an account's email; `sub` never changes. The column is unique when set, and empty for email accounts.
+- **The two kinds of account don't share the email column.** Django requires the login name to be unique (`auth.E003`, `auth.W004`), so `email` belongs to email accounts only. Google accounts leave it `NULL` and keep their address in `google_email`, which doesn't have to be unique. The database constraint `users_user_one_way_to_log_in` allows exactly one of the two ways to log in. The API still shows one `email` for both (`User.contact_email`).
 - **`email_verified` must be true for every Google login**, also for users already found by `sub`. Only then does the email in the token belong to whoever logs in.
-- **An existing account with the same email is linked** (its `google_sub` is set) only when Google verified the email. An account already linked to a different Google account is not taken over: the login fails.
-- **An unfinished sign-up with the same email is finished and loses its password.** Someone else could have signed up with that address and chosen the password, waiting for the owner to verify (pre-account hijacking). Google has now proved who owns the address, so the account is activated and only Google can log in to it until the owner sets a password.
-- **Deactivated accounts can't log in with Google**, whether they are found by `sub` or by email.
-- **New Google users** are active, their email counts as verified, they have no usable password, `full_name` is Google's `name` (or the part of the email before the `@` when Google sends none), cut to the longest name allowed, and their avatar is Google's profile picture, or the neutral default avatar `avatar_0` when there is none (see below).
-- **Guests can't link Google.** The login never attaches Google to whoever is logged in now; it always logs in the account that belongs to the Google account and replaces the current session, like the other logins. A guest who logs in with Google leaves the guest account behind; it is deleted like any expired guest.
+- **Deactivated Google accounts can't log in.**
+- **New Google users** are active, their email counts as verified and they have no usable password.
+- **Guests don't become Google accounts.** The login never attaches Google to whoever is logged in now; it always logs in the account that belongs to the Google account and replaces the current session, like the other logins. A guest who logs in with Google leaves the guest account behind; it is deleted like any expired guest.
 
-### Profile picture
+### Name, email and picture
 
-- **Google's profile picture becomes the starting avatar of new Google users only.** Name and picture are copied once, when the account is created, and never synced again: the profile belongs to DABubble from then on, and a later login doesn't overwrite what the user changed here. Accounts that are linked by email, and returning Google users, keep their avatar.
-- **The picture is copied, not linked.** It is downloaded and stored like an uploaded avatar (Supabase Storage in production). Linking Google's URL, as most auth libraries do by default, was rejected: Google's picture URLs can stop working, linking them would need Google's host in the Content Security Policy, and every page view would tell Google who looks at the profile.
-- **The picture is copied during the login, before the browser goes back to the frontend.** A first version copied it in a background task, but the frontend loads `/me/` right after the redirect, about a second before the task finished, and showed `avatar_0` until a reload. Copying during the login means the first `/me/` already has the picture. The picture is small (about 1 to 5 KB at 96 pixels) and is copied only once per account, so the login gets only a little slower.
-- **The login waits at most `PICTURE_TIMEOUT_SECONDS` (3 seconds) for Google's picture server**, per connection attempt and per read. If the download fails, takes too long or the picture is refused, the account starts with `avatar_0`, the login still works, and the reason is logged as a warning (without the picture URL).
-- **Only `https` URLs on `*.googleusercontent.com` are downloaded, without following redirects.** The URL comes from Google's signed ID token, but the backend must never be talked into requesting another host (server-side request forgery).
-- **The picture passes the same checks as an uploaded avatar** (`AvatarSerializer`: a real image, `jpg`/`png`/`webp`, at most `AVATAR_MAX_UPLOAD_SIZE`). The download stops one byte after that size, so a huge answer never sits in memory. The extension comes from Google's `Content-Type`.
-- **The picture is stored in the size Google sends** (usually 96 × 96 pixels). Asking for a larger size means changing an undocumented part of Google's URL, so it isn't done.
+- **Name, email and picture are taken from Google on every login**, so a change at Google shows up at the next login. A first version copied name and picture once, when the account was created. Because the next login would overwrite them, Google users can't edit their profile here (ADR 0006).
+- **`full_name` is Google's `name`**, or the part of the email before the `@` when Google sends none, cut to the longest name allowed.
+- **Only the picture's address is stored** (`google_picture_url`), and the API returns it as `avatar`. Nothing is downloaded, so the login doesn't wait for Google's picture server and the backend never requests an address it was given. A first version downloaded the picture into our own storage; a file left over from it is deleted at the next login.
+- **Only `https` addresses on `*.googleusercontent.com` with at most 2048 characters are used**, so the frontend never loads a picture from any other host. Without a usable picture the account shows `avatar_0`, and the login still works.
 
 ### Answers to the browser
 
@@ -74,4 +71,6 @@ Users should be able to log in with their Google account ("Anmelden mit Google")
 
 - The frontend links its Google button to `{API}/api/v1/auth/google/` and adds a page at `/login/google` that reads `result` or `error`, then shows the app or a German message.
 - Google users never accepted the privacy policy through our sign-up form, so `privacy_policy_accepted_at` stays empty for them. The frontend should show the policy next to the Google button; whether that has to be stored needs a decision.
-- A Google user without a password can't use the password login until password reset exists.
+- One person can have two accounts with the same email, one for each way to log in. Each has its own profile and friends.
+- Google accounts never have a password. A password reset for one sends a hint to log in with Google (ADR 0005).
+- Whoever looks at a Google user's profile loads the picture from Google, so Google can see that request. If Google stops serving an address, the picture is missing until that user's next login.

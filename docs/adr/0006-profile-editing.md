@@ -14,7 +14,7 @@ The frontend's "Dein Profil bearbeiten" card lets a user change their name, thei
 
 ### Who can edit
 
-- **Only email accounts edit their profile.** Google accounts take name and picture from Google on every login (see the commit "take name and picture from Google on every Google login"), so a change here would be gone after the next login; their email belongs to Google too. Guests are temporary accounts with a made-up email. Both get `403` with one German message. The frontend already shows "Bearbeiten" only when `has_password` is true, which matches.
+- **Only email accounts edit their profile.** Google accounts take name and picture from Google on every login (ADR 0004), so a change here would be gone after the next login; their email belongs to Google too. Guests are temporary accounts with a made-up email. Both get `403` with one German message. The frontend already shows "Bearbeiten" only when `has_password` is true, which matches.
 
 ### Name and avatar: `PATCH me/`
 
@@ -40,4 +40,3 @@ The frontend's "Dein Profil bearbeiten" card lets a user change their name, thei
 
 - The frontend sends name and avatar with `PATCH me/`. When the email field changed, it asks for the current password and calls `POST me/email/`, then shows "Wir haben dir einen Link an … geschickt" (from `pending_email`). It needs a page at `/confirm-email-change` that posts `uid` and `token` to `me/email/confirm/`.
 - The email to the old address has no "undo" link. If one is wanted, it needs its own token and endpoint.
-- ADR 0004's section "Profile picture" describes the earlier copy-once behaviour; the Google profile is now taken from Google on every login.

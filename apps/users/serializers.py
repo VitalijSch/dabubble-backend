@@ -51,7 +51,7 @@ class PublicProfileSerializer(serializers.ModelSerializer[User]):
             "avatar": {
                 "help_text": (
                     "Address of the profile picture: the uploaded avatar, or the Google profile "
-                    "picture for accounts linked to Google. `null` when a `default_avatar` is "
+                    "picture of a Google account. `null` when a `default_avatar` is "
                     "shown instead."
                 )
             }

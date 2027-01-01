@@ -39,5 +39,5 @@ Users log in with email and password from the Next.js frontend. The API already 
 ## Consequences
 
 - The frontend calls `auth/csrf/` once, then `auth/login/`, and sends `X-CSRFToken` on every unsafe request.
-- Guest login, password reset, resending the verification email and Google login build on the same session login later.
-- Open WebSocket connections are not closed on logout yet; that comes with the first real consumer.
+- Guest login (ADR 0003), Google login (ADR 0004) and password reset (ADR 0005) build on the same session login.
+- Logging out also closes the open WebSocket connections of that session (ADR 0008).
